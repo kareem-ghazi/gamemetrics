@@ -789,16 +789,34 @@ def list_dataset_games(
     query: Optional[str] = Query(None, description="Search keyword in title, developer, or publisher"),
     genre: Optional[str] = Query(None, description="Filter by genre"),
     rating_text: Optional[str] = Query(None, description="Filter by Steam rating text"),
-    is_hit: Optional[int] = Query(None, ge=0, le=1, description="Filter by Hit (1) or Flop (0)")
+    is_hit: Optional[int] = Query(None, ge=0, le=1, description="Filter by Hit (1) or Flop (0)"),
+    split: Optional[str] = Query(None, description="Filter by split (all, train, valid, test)"),
+    price_bracket: Optional[str] = Query(None, description="Filter by price tier (free, budget, mid, premium)"),
+    sort_by: Optional[str] = Query("reviews_desc", description="Sort field and direction")
 ):
     """
-    Lists paginated historical games from the 27,810 games dataset for the Dataset Explorer UI.
+    Lists paginated historical games from the 27,810 games dataset for the Dataset Explorer UI
+    with comprehensive server-side filtering (split, genre, rating, price, hit status) and sorting.
     """
     if state.dataset_df is None or state.dataset_df.empty:
         raise HTTPException(status_code=503, detail="Dataset not loaded.")
 
     df = state.dataset_df
 
+    # 1. Dataset split filter (train / valid / test)
+    if split and split.strip().lower() not in ["", "all"]:
+        s = split.strip().lower()
+        if "train" in s:
+            target_split = "train"
+        elif "val" in s:
+            target_split = "valid"
+        elif "test" in s:
+            target_split = "test"
+        else:
+            target_split = s
+        df = df[df["split"].str.lower() == target_split]
+
+    # 2. Search keyword query
     if query:
         q = query.strip().lower()
         mask = (
@@ -808,15 +826,56 @@ def list_dataset_games(
         )
         df = df[mask]
 
+    # 3. Primary/Secondary genre filter
     if genre:
         g = genre.strip().lower()
         df = df[df["genres"].str.lower().str.contains(g, regex=False, na=False)]
 
+    # 4. Rating text tier
     if rating_text:
         df = df[df["rating_text"].str.lower() == rating_text.strip().lower()]
 
+    # 5. Hit / Flop label
     if is_hit is not None:
         df = df[df["is_hit"] == is_hit]
+
+    # 6. Price bracket filter
+    if price_bracket and price_bracket.strip().lower() not in ["", "all"]:
+        pb = price_bracket.strip().lower()
+        if pb == "free":
+            df = df[df["price"] == 0.0]
+        elif pb == "budget":
+            df = df[(df["price"] > 0.0) & (df["price"] < 10.0)]
+        elif pb == "mid":
+            df = df[(df["price"] >= 10.0) & (df["price"] < 30.0)]
+        elif pb == "premium":
+            df = df[df["price"] >= 30.0]
+
+    # 7. Server-side sorting across entire dataset
+    if sort_by:
+        sb = sort_by.strip().lower()
+        if sb == "reviews_desc":
+            df = df.sort_values(by=["total_reviews", "approval_rate"], ascending=[False, False])
+        elif sb == "reviews_asc":
+            df = df.sort_values(by=["total_reviews", "approval_rate"], ascending=[True, False])
+        elif sb == "approval_desc":
+            df = df.sort_values(by=["approval_rate", "total_reviews"], ascending=[False, False])
+        elif sb == "approval_asc":
+            df = df.sort_values(by=["approval_rate", "total_reviews"], ascending=[True, False])
+        elif sb == "price_desc":
+            df = df.sort_values(by=["price", "total_reviews"], ascending=[False, False])
+        elif sb == "price_asc":
+            df = df.sort_values(by=["price", "total_reviews"], ascending=[True, False])
+        elif sb == "hype_desc":
+            df = df.sort_values(by=["hype_score", "total_reviews"], ascending=[False, False])
+        elif sb == "story_desc":
+            df = df.sort_values(by=["story_score", "total_reviews"], ascending=[False, False])
+        elif sb == "nostalgia_desc":
+            df = df.sort_values(by=["nostalgia_score", "total_reviews"], ascending=[False, False])
+        elif sb == "appid_asc":
+            df = df.sort_values(by="appid", ascending=True)
+        elif sb == "appid_desc":
+            df = df.sort_values(by="appid", ascending=False)
 
     total_count = len(df)
     page_items = df.iloc[skip:skip + limit]
@@ -824,7 +883,8 @@ def list_dataset_games(
     columns_to_return = [
         "appid", "name", "developer", "publisher", "primary_genre", "genres",
         "price", "rating_text", "approval_rate", "positive_ratings", "total_reviews",
-        "is_hit", "hype_score", "story_score", "nostalgia_score", "short_description"
+        "is_hit", "hype_score", "story_score", "nostalgia_score", "short_description",
+        "split", "platforms"
     ]
     existing_cols = [c for c in columns_to_return if c in page_items.columns]
     records = page_items[existing_cols].to_dict(orient="records")
@@ -839,7 +899,7 @@ def list_dataset_games(
 
 @app.get("/metadata", tags=["Metadata"])
 def get_metadata():
-    """Returns unique categories, genres, and rating tiers for frontend studio dropdowns."""
+    """Returns unique categories, genres, rating tiers, and split counts for frontend studio dropdowns."""
     if state.dataset_df is None:
         return {}
 
@@ -848,11 +908,20 @@ def get_metadata():
         "Overwhelmingly Positive", "Very Positive", "Positive",
         "Mostly Positive", "Mixed", "Mostly Negative", "Overwhelmingly Negative"
     ]
+    
+    split_counts = {
+        "all": int(len(state.dataset_df)),
+        "train": int((state.dataset_df["split"] == "train").sum()) if "split" in state.dataset_df.columns else 0,
+        "valid": int((state.dataset_df["split"] == "valid").sum()) if "split" in state.dataset_df.columns else 0,
+        "test": int((state.dataset_df["split"] == "test").sum()) if "split" in state.dataset_df.columns else 0
+    }
+    
     return {
         "total_games": len(state.dataset_df),
         "primary_genres": [g for g in genres if g and g != "unknown"],
         "rating_tiers": rating_tiers,
-        "price_brackets": ["Free ($0.00)", "Budget ($0.01 - $9.99)", "Mid-Tier ($10.00 - $29.99)", "Premium ($30.00+)"]
+        "price_brackets": ["Free ($0.00)", "Budget ($0.01 - $9.99)", "Mid-Tier ($10.00 - $29.99)", "Premium ($30.00+)"],
+        "split_counts": split_counts
     }
 
 

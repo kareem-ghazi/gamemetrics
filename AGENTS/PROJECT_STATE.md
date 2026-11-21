@@ -80,8 +80,10 @@
   - **Dedicated Landing Page ([frontend/src/components/LandingPage.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/LandingPage.jsx)):**
     - High-impact Overview tab showcasing platform intelligence, 4-metric telemetry strip (27,810 releases, 96.26% accuracy, 194 dimensions, <15ms latency), 3 architecture cards, and quick CTAs.
   - **Elevated Dataset Explorer ([frontend/src/components/DatasetExplorer.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/DatasetExplorer.jsx)):**
-    - "All Releases / Hits (≥80%) / Flops (<80%)" controls grouped directly with the filter toolbar.
-    - Added Price Bracket filter (Free, Budget, Mid-Tier, Premium) and Sort By controls.
+    - **Dataset Split Filtering & Stratification:** Added comprehensive split filtering (`all`, `train` [22,248 releases • 80%], `valid` [2,781 releases • 10%], `test` [2,781 releases • 10%]) with color-coded segmented tabs and dropdown controls.
+    - **Split Badges on Game Cards:** Each game card displays a color-coded split badge (`TRAINING` in sky blue, `VALIDATION` in purple, `TESTING` in amber) next to its AppID.
+    - **Full-Dataset Server-Side Filtering & Sorting:** Moved price bracket filtering and sorting logic entirely to the FastAPI backend (`GET /games?split=...&price_bracket=...&sort_by=...`), eliminating client-side 12-item truncation issues so all 27,810 releases are accessible across all pages and filter permutations.
+    - Grouped segmented controls for Split and Target Hit/Flop (`All Releases / Hits / Flops`) alongside search and detailed dropdowns.
     - High-contrast Narrative Signals progress bars with distinct unfilled dark slate tracks (`#1e293b`) and bright gradient fills.
   - **Minimal Status & SaaS Footer ([frontend/src/App.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/App.jsx)):**
     - Engine status indicator streamlined to minimal "Online" / "Offline".
