@@ -33,19 +33,19 @@ export default function GameEditorPage({
   onSaveSuccess
 }) {
   const [formData, setFormData] = useState({
-    name: 'Chronicles of Eldoria',
-    description: 'An atmospheric dark-fantasy roguelike deckbuilder featuring deep branching narrative choices, procedural dungeons, hand-crafted pixel art, and deeply tactical turn-based card combat.',
-    developer: currentUser?.displayName || 'Mythic Forge Studios',
-    publisher: currentUser?.displayName || 'Indie Publisher Co.',
-    primary_genre: 'RPG',
-    genres: ['RPG', 'Strategy', 'Indie'],
-    categories: ['Single-player', 'Steam Achievements', 'Steam Cloud'],
-    steamspy_tags: ['Roguelike', 'Deckbuilder', 'Dark Fantasy', 'Turn-Based', 'Pixel Art'],
-    platforms: ['windows', 'mac'],
-    price: 19.99,
+    name: '',
+    description: '',
+    developer: '',
+    publisher: '',
+    primary_genre: 'Indie',
+    genres: ['Indie'],
+    categories: ['Single-player'],
+    steamspy_tags: [],
+    platforms: ['windows'],
+    price: 0,
     english: 1,
     required_age: 0,
-    achievements: 25
+    achievements: 0
   });
 
   const [customTagInput, setCustomTagInput] = useState('');
@@ -73,24 +73,38 @@ export default function GameEditorPage({
         .filter(Boolean);
 
       setFormData({
-        name: mode === 'create' && initialGame.appid
-          ? `${initialGame.name} (Custom Project)`
-          : (initialGame.name || 'Untitled Game'),
+        name: initialGame.name || '',
         description: initialGame.description || initialGame.short_description || '',
-        developer: initialGame.developer || currentUser?.displayName || 'Independent Studio',
-        publisher: initialGame.publisher || currentUser?.displayName || 'Independent Studio',
-        primary_genre: initialGame.primary_genre || parsedGenres[0] || 'Action',
-        genres: parsedGenres.length > 0 ? parsedGenres : ['Action', 'Indie'],
+        developer: initialGame.developer || '',
+        publisher: initialGame.publisher || '',
+        primary_genre: initialGame.primary_genre || parsedGenres[0] || 'Indie',
+        genres: parsedGenres.length > 0 ? parsedGenres : ['Indie'],
         categories: parsedCats.length > 0 ? parsedCats : ['Single-player'],
-        steamspy_tags: parsedTags.length > 0 ? parsedTags : ['Action', 'Indie'],
+        steamspy_tags: parsedTags,
         platforms: parsedPlats.length > 0 ? parsedPlats : ['windows'],
-        price: initialGame.price !== undefined ? initialGame.price : 19.99,
+        price: initialGame.price !== undefined ? initialGame.price : 0,
         english: initialGame.english !== undefined ? initialGame.english : 1,
         required_age: initialGame.required_age || 0,
-        achievements: initialGame.achievements || 20
+        achievements: initialGame.achievements || 0
+      });
+    } else if (mode === 'create') {
+      setFormData({
+        name: '',
+        description: '',
+        developer: '',
+        publisher: '',
+        primary_genre: 'Indie',
+        genres: ['Indie'],
+        categories: ['Single-player'],
+        steamspy_tags: [],
+        platforms: ['windows'],
+        price: 0,
+        english: 1,
+        required_age: 0,
+        achievements: 0
       });
     }
-  }, [initialGame, mode, currentUser]);
+  }, [initialGame, mode]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -223,80 +237,82 @@ export default function GameEditorPage({
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Top Navigation & Action Header */}
-      <div
-        className="surface-card"
-        style={{
-          padding: '1.25rem 1.75rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          background: 'linear-gradient(180deg, #171f33 0%, #101726 100%)',
-          border: '1px solid rgba(102, 192, 244, 0.3)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="btn-secondary"
-            style={{ padding: '8px 14px', fontSize: '0.85rem' }}
-          >
-            <ArrowLeft size={16} />
-            <span>Back to My Projects</span>
-          </button>
+      {/* Top Navigation & Action Header (Only rendered when editing an existing project; omitted when adding a game) */}
+      {mode === 'edit' && (
+        <div
+          className="surface-card"
+          style={{
+            padding: '1.25rem 1.75rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem',
+            background: 'linear-gradient(180deg, #171f33 0%, #101726 100%)',
+            border: '1px solid rgba(102, 192, 244, 0.3)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="btn-secondary"
+              style={{ padding: '8px 14px', fontSize: '0.85rem' }}
+            >
+              <ArrowLeft size={16} />
+              <span>Back to My Projects</span>
+            </button>
 
-          <div>
-            <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700, letterSpacing: '0.04em' }}>
-              {mode === 'edit' ? `EDIT PROJECT #${initialGame?.id}` : 'NEW PROJECT CREATION'}
-            </span>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.01em', marginTop: '2px' }}>
-              {mode === 'edit' ? `Edit "${formData.name}"` : 'Create Private Game Project'}
-            </h2>
+            <div>
+              <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                EDIT PROJECT DETAILS
+              </span>
+              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.01em', marginTop: '2px' }}>
+                Edit "{formData.name || 'Untitled'}"
+              </h2>
+            </div>
+          </div>
+
+          {/* Action Buttons in Header */}
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="btn-secondary"
+              style={{ padding: '9px 16px', fontSize: '0.875rem' }}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSave(false)}
+              className="btn-secondary"
+              style={{
+                padding: '9px 16px',
+                fontSize: '0.875rem',
+                color: 'var(--primary)',
+                borderColor: 'rgba(102, 192, 244, 0.4)'
+              }}
+            >
+              <Save size={15} />
+              <span>Save to Database</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSave(true)}
+              className="btn-primary"
+              style={{ padding: '9px 18px', fontSize: '0.875rem' }}
+            >
+              <Play size={15} />
+              <span>Save & Predict</span>
+            </button>
           </div>
         </div>
-
-        {/* Action Buttons in Header */}
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="btn-secondary"
-            style={{ padding: '9px 16px', fontSize: '0.875rem' }}
-          >
-            Cancel
-          </button>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => handleSave(false)}
-            className="btn-secondary"
-            style={{
-              padding: '9px 16px',
-              fontSize: '0.875rem',
-              color: 'var(--primary)',
-              borderColor: 'rgba(102, 192, 244, 0.4)'
-            }}
-          >
-            <Save size={15} />
-            <span>Save to Database</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => handleSave(true)}
-            className="btn-primary"
-            style={{ padding: '9px 18px', fontSize: '0.875rem' }}
-          >
-            <Play size={15} />
-            <span>Save & Predict</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {error && (
         <div style={{ background: 'var(--status-negative-bg)', border: '1px solid var(--status-negative-border)', padding: '12px 16px', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: '10px', color: '#ffb4ab' }}>

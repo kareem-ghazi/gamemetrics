@@ -155,7 +155,7 @@ export default function PredictionStudio({
 
       // Create new private game in SQLite from this explorer game
       handleCreateNewProject({
-        name: `${initialGame.name} (Custom Project)`,
+        name: initialGame.name || 'Untitled Project',
         description: initialGame.short_description || '',
         developer: initialGame.developer || 'Independent Studio',
         publisher: initialGame.publisher || 'Independent Studio',

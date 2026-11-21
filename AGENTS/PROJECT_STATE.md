@@ -63,15 +63,21 @@
     - "My Private Projects" organized as a clean collection of game cards modeled directly after `DatasetExplorer.jsx`.
     - Removed redundant sorting/filtering dropdown (`Recently Saved`, Image 1) to keep the private studio workspace uncluttered and focused.
     - Removed the duplicate empty-state panel when the database is empty (`media_1795278379017_b94e8e17.jpg`) since "+ Add New Game" is already prominently located in the collection header card.
+    - Removed the project counter (`PROJECT #{g.id}`) and eliminated `(Custom Project)` appending when importing games.
     - Fixed icon positioning with pixel-perfect square badges (`38x38px` Database icon, `34x34px` FileText and Trophy icons) and flex-centered SVG alignment across all cards, buttons, and inputs.
-    - Each game card displays: Project ID, Commercial Viability status badge (`HIT` / `FLOP` with hit probability % or `Awaiting Analysis`), title, developer, primary genre, price (`FREE` or `$USD`), rating tier, target platform icons (Windows, macOS, Linux), description pitch excerpt, and high-contrast narrative vibe meters (Hype, Story, Nostalgia).
+    - Each game card displays: Commercial Viability status badge (`HIT` / `FLOP` with hit probability % or `Awaiting Analysis`), title, developer, primary genre, price (`FREE` or `$USD`), rating tier, target platform icons (Windows, macOS, Linux), description pitch excerpt, and high-contrast narrative vibe meters (Hype, Story, Nostalgia).
     - Card selection: Clicking a card selects it with an illuminated cyan border and glow, immediately loading any previously saved analysis into the right-side stacked panes.
     - Card action controls: Direct "Predict" (executes forecast for this game), "Edit Details", and "Delete Project" from SQLite directly on each card without redundant intermediary action bars.
   - **Dedicated Game Creation & Editor Page ([frontend/src/components/GameEditorPage.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/GameEditorPage.jsx)):**
-    - Clicking `+ Add New Game` or `Edit Details` opens a dedicated full-page form view.
-    - Top navigation with "← Back to My Projects" button, project header, and save controls.
+    - Clicking `+ Add New Game` opens directly into the form view, completely omitting the redundant top header card (`media_1795284024726_b9881b3f.jpg`).
+    - Cleared all auto-populated sample text fields (`name`, `description`, `developer`, `publisher`) to prevent developer confusion.
+    - Top navigation and save header retained exclusively for editing existing projects (with `#ID` counter removed).
     - Includes all 11 studio parameters: Game Title, Steam Store Pitch / Description, Select Genres & Primary Genre dropdown, Game Modes & Steam Features, Steam Tags & Descriptors (custom input + popular tags), Developer Studio, Publisher, Launch Price ($ USD with continuous input and preset buttons), Target Platforms (Windows, macOS, Linux), and Steam Achievements count.
-    - Action controls: "Save to Database" and "Save & Predict" (persists to SQLite, returns to collection, selects game, and immediately triggers prediction).
+    - Bottom action footer: "Back to My Projects", "Save to Database", and "Save & Predict".
+  - **Clean Platform Identity & Streamlined Footer ([frontend/src/App.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/App.jsx)):**
+    - Replaced all frontend references to "Steam Hit Predictor" with "GameMetrics" (`index.html`, header logo, footer brand, and styling comments).
+    - Removed "Empirical Archive" and "Predictive Architecture" columns from footer (`media_1795284144329_dfccc040.png`), maintaining a focused 2-column layout (Brand Identity + Platform Navigation).
+    - Removed the engine status/logloss strip from the bottom copyright row.
   - **Dual-Pane Stacked Analyzer Architecture:**
     - Right side split into TWO vertically stacked panes with independent toggles:
       1. [frontend/src/components/DescriptionAnalyzerPane.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/DescriptionAnalyzerPane.jsx): Evaluates store pitch narrative signals (Hype, Story Depth, Nostalgia) with high-contrast meters.

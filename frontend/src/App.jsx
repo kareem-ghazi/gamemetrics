@@ -167,12 +167,8 @@ export default function App() {
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700, letterSpacing: '0.05em' }}>
+                <h1 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em', lineHeight: 1, margin: 0 }} className="font-mono">
                   GAMEMETRICS
-                </span>
-                <span style={{ color: 'var(--outline)', fontSize: '0.75rem' }}>//</span>
-                <h1 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.01em', lineHeight: 1 }}>
-                  Steam Hit Predictor
                 </h1>
               </div>
               <p style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)', marginTop: '2px' }}>
@@ -355,49 +351,23 @@ export default function App() {
       >
         <div style={{ maxWidth: '1600px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
           {/* Top Footer Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '2rem' }}>
             {/* Column 1: Brand & Identity */}
-            <div>
+            <div style={{ maxWidth: '460px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem' }}>
                 <div style={{ width: '28px', height: '28px', borderRadius: 'var(--radius-sm)', background: 'var(--primary)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Gamepad2 size={16} />
                 </div>
-                <span className="font-mono" style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em' }}>
-                  GAMEMETRICS // STEAM HIT PREDICTOR
+                <span className="font-mono" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em' }}>
+                  GAMEMETRICS
                 </span>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--outline)', lineHeight: 1.5, maxWidth: '340px' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--outline)', lineHeight: 1.5 }}>
                 Commercial viability forecasting and video game market intelligence, transforming historical Steam telemetry into predictive success models.
               </p>
             </div>
 
-            {/* Column 2: Dataset Statistics */}
-            <div>
-              <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', marginBottom: '0.75rem' }}>
-                Empirical Archive
-              </h4>
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem', color: 'var(--outline)' }}>
-                <li>• 27,810 Verified Steam Releases (≥50 Reviews)</li>
-                <li>• 194 Multi-label, Categorical & Scaled Dimensions</li>
-                <li>• Stratified 80/10/10 Train, Validation, and Test Partition</li>
-                <li>• Harmonized Multi-Source Metadata & Pricing</li>
-              </ul>
-            </div>
-
-            {/* Column 3: Platform Capabilities */}
-            <div>
-              <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', marginBottom: '0.75rem' }}>
-                Predictive Architecture
-              </h4>
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem', color: 'var(--outline)' }}>
-                <li>• Autonomous Pitch Narrative Sentiment Engine</li>
-                <li>• Commercial Hit vs Underperformer Classification</li>
-                <li>• SQLite Private Projects Persistence</li>
-                <li>• Nearest Neighbor Historical Comparables Engine</li>
-              </ul>
-            </div>
-
-            {/* Column 4: Quick Navigation */}
+            {/* Column 2: Platform Navigation */}
             <div>
               <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', marginBottom: '0.75rem' }}>
                 Platform Navigation
@@ -428,12 +398,7 @@ export default function App() {
           {/* Bottom Copyright Strip */}
           <div style={{ borderTop: '1px solid rgba(51, 65, 85, 0.4)', paddingTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', fontSize: '0.75rem', color: 'var(--outline)' }}>
             <div>
-              © 2026 GameMetrics • Steam Hit Predictor Platform. Built for game developers, analysts & publishers.
-            </div>
-            <div className="font-mono" style={{ display: 'flex', gap: '1rem' }}>
-              <span>Engine Status: {backendStatus === 'connected' ? 'ONLINE (0.1096 Logloss)' : 'OFFLINE'}</span>
-              <span>•</span>
-              <span>FastAPI & SQLite & Vite</span>
+              © 2026 GameMetrics. Built for game developers, analysts & publishers.
             </div>
           </div>
         </div>

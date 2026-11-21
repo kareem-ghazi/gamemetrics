@@ -312,19 +312,16 @@ export default function PrivateProjectsCollection({
                 }}
               >
                 <div>
-                  {/* Top Header: ID + Status Badge */}
+                  {/* Top Header: Title + Status Badge */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span className="font-mono" style={{ fontSize: '0.68rem', color: isSelected ? 'var(--primary)' : 'var(--outline)', fontWeight: 700 }}>
-                          PROJECT #{g.id}
-                        </span>
-                        {isSelected && (
+                      {isSelected && (
+                        <div style={{ marginBottom: '3px' }}>
                           <span style={{ fontSize: '0.62rem', background: 'var(--primary)', color: '#0b1326', padding: '1px 5px', borderRadius: '2px', fontWeight: 800 }}>
                             SELECTED
                           </span>
-                        )}
-                      </div>
+                        </div>
+                      )}
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', lineHeight: 1.3, marginTop: '2px' }}>
                         {g.name}
                       </h3>
