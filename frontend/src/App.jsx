@@ -4,7 +4,8 @@ import {
   Home, Compass, Layers, Github, LogIn, LogOut, User
 } from 'lucide-react';
 import LandingPage from './components/LandingPage';
-import PredictionStudio from './components/PredictionStudio';
+import PrivateProjectsCollection from './components/PrivateProjectsCollection';
+import GameEditorPage from './components/GameEditorPage';
 import DescriptionAnalyzerPane from './components/DescriptionAnalyzerPane';
 import HitAnalyzerPane from './components/HitAnalyzerPane';
 import DatasetExplorer from './components/DatasetExplorer';
@@ -14,9 +15,13 @@ const API_BASE = 'http://127.0.0.1:8000';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'studio' | 'explorer' | 'login'
+  const [studioMode, setStudioMode] = useState('collection'); // 'collection' | 'create' | 'edit'
   const [predictionResult, setPredictionResult] = useState(null);
   const [loadingPrediction, setLoadingPrediction] = useState(false);
-  const [selectedGameForStudio, setSelectedGameForStudio] = useState(null);
+  const [selectedGameId, setSelectedGameId] = useState(null);
+  const [selectedGame, setSelectedGame] = useState(null);
+  const [editingGame, setEditingGame] = useState(null);
+  const [importedGame, setImportedGame] = useState(null);
 
   // User Auth State
   const [user, setUser] = useState(null);
@@ -87,8 +92,40 @@ export default function App() {
     }
   };
 
+  const handleSelectGame = (game) => {
+    setSelectedGame(game);
+    setSelectedGameId(game?.id || null);
+    if (game?.latest_prediction) {
+      setPredictionResult(game.latest_prediction);
+    } else {
+      setPredictionResult(null);
+    }
+  };
+
+  const handlePredictGame = async (gameId) => {
+    if (!gameId) return;
+    setLoadingPrediction(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/private-games/${gameId}/analyze`, {
+        method: 'POST'
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Prediction failed with status ${res.status}`);
+      }
+      const data = await res.json();
+      setPredictionResult(data);
+    } catch (err) {
+      console.error('Prediction error:', err);
+      alert(err.message || 'Could not communicate with prediction engine.');
+    } finally {
+      setLoadingPrediction(false);
+    }
+  };
+
   const handleGameSelectFromExplorer = (game) => {
-    setSelectedGameForStudio(game);
+    setImportedGame(game);
+    setStudioMode('create');
     setActiveTab('studio');
   };
 
@@ -114,12 +151,16 @@ export default function App() {
           >
             <div
               style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: 'var(--radius-sm)',
                 background: 'linear-gradient(135deg, #1a9fff 0%, #0077cc 100%)',
                 color: '#fff',
-                padding: '7px',
-                borderRadius: 'var(--radius-sm)',
                 display: 'flex',
-                boxShadow: '0 0 14px var(--primary-glow)'
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 0 14px var(--primary-glow)',
+                flexShrink: 0
               }}
             >
               <Gamepad2 size={22} />
@@ -236,37 +277,65 @@ export default function App() {
         )}
 
         {activeTab === 'studio' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 0.95fr)', gap: '1.75rem', alignItems: 'start' }}>
-            {/* Left Column: Developer Studio Form */}
-            <PredictionStudio
-              initialGame={selectedGameForStudio}
-              currentUser={user}
-              onPredictionComplete={(result) => {
-                setPredictionResult(result);
-              }}
-              descriptionAnalyzerActive={descriptionAnalyzerActive}
-              hitAnalyzerActive={hitAnalyzerActive}
-            />
-
-            {/* Right Column: TWO Panes Stacked on Top of Each Other */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {/* Top Pane: Game Description Analyzer */}
-              <DescriptionAnalyzerPane
-                active={descriptionAnalyzerActive}
-                onToggleActive={handleToggleDescriptionAnalyzer}
-                result={predictionResult}
-                loading={loadingPrediction}
+          studioMode === 'collection' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 0.95fr)', gap: '1.75rem', alignItems: 'start' }}>
+              {/* Left Column: Private Projects Collection */}
+              <PrivateProjectsCollection
+                currentUser={user}
+                selectedGameId={selectedGameId}
+                onSelectGame={handleSelectGame}
+                onPredictGame={handlePredictGame}
+                loadingPrediction={loadingPrediction}
+                onAddNewGame={() => setStudioMode('create')}
+                onEditGame={(game) => {
+                  setEditingGame(game);
+                  setStudioMode('edit');
+                }}
+                descriptionAnalyzerActive={descriptionAnalyzerActive}
+                hitAnalyzerActive={hitAnalyzerActive}
               />
 
-              {/* Bottom Pane: Commercial Hit Analyzer */}
-              <HitAnalyzerPane
-                active={hitAnalyzerActive}
-                onToggleActive={handleToggleHitAnalyzer}
-                result={predictionResult}
-                loading={loadingPrediction}
-              />
+              {/* Right Column: TWO Panes Stacked on Top of Each Other */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                {/* Top Pane: Game Description Analyzer */}
+                <DescriptionAnalyzerPane
+                  active={descriptionAnalyzerActive}
+                  onToggleActive={handleToggleDescriptionAnalyzer}
+                  result={predictionResult}
+                  loading={loadingPrediction}
+                />
+
+                {/* Bottom Pane: Commercial Hit Analyzer */}
+                <HitAnalyzerPane
+                  active={hitAnalyzerActive}
+                  onToggleActive={handleToggleHitAnalyzer}
+                  result={predictionResult}
+                  loading={loadingPrediction}
+                />
+              </div>
             </div>
-          </div>
+          ) : (
+            <GameEditorPage
+              mode={studioMode}
+              initialGame={studioMode === 'edit' ? editingGame : importedGame}
+              currentUser={user}
+              onCancel={() => {
+                setStudioMode('collection');
+                setImportedGame(null);
+                setEditingGame(null);
+              }}
+              onSaveSuccess={(savedGame, andPredict) => {
+                setStudioMode('collection');
+                setSelectedGameId(savedGame.id);
+                setSelectedGame(savedGame);
+                setImportedGame(null);
+                setEditingGame(null);
+                if (andPredict) {
+                  handlePredictGame(savedGame.id);
+                }
+              }}
+            />
+          )
         )}
 
         {activeTab === 'explorer' && (
@@ -290,7 +359,7 @@ export default function App() {
             {/* Column 1: Brand & Identity */}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem' }}>
-                <div style={{ background: 'var(--primary)', color: '#0b1326', padding: '4px', borderRadius: 'var(--radius-sm)', display: 'flex' }}>
+                <div style={{ width: '28px', height: '28px', borderRadius: 'var(--radius-sm)', background: 'var(--primary)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Gamepad2 size={16} />
                 </div>
                 <span className="font-mono" style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em' }}>

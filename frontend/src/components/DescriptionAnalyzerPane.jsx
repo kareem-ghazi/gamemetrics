@@ -20,8 +20,20 @@ export default function DescriptionAnalyzerPane({
     >
       {/* Pane Header with Toggle */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid rgba(51, 65, 85, 0.4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ background: active ? 'rgba(102, 192, 244, 0.15)' : 'rgba(51, 65, 85, 0.3)', color: active ? 'var(--primary)' : 'var(--outline)', padding: '5px', borderRadius: 'var(--radius-sm)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: 'var(--radius-sm)',
+              background: active ? 'rgba(102, 192, 244, 0.15)' : 'rgba(51, 65, 85, 0.3)',
+              color: active ? 'var(--primary)' : 'var(--outline)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
             <FileText size={18} />
           </div>
           <div>
@@ -167,7 +179,7 @@ export default function DescriptionAnalyzerPane({
                 Awaiting Pitch Input
               </p>
               <p style={{ fontSize: '0.78rem', color: 'var(--outline)' }}>
-                Fill in your game description on the left and click <strong>Predict</strong> to evaluate pitch signals.
+                Select a game from your private collection and click <strong>Predict</strong> to evaluate pitch signals.
               </p>
             </div>
           )}

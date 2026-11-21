@@ -32,8 +32,20 @@ export default function HitAnalyzerPane({
     >
       {/* Pane Header with Toggle */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid rgba(51, 65, 85, 0.4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ background: active ? 'rgba(16, 185, 129, 0.15)' : 'rgba(51, 65, 85, 0.3)', color: active ? 'var(--status-positive-bright)' : 'var(--outline)', padding: '5px', borderRadius: 'var(--radius-sm)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: 'var(--radius-sm)',
+              background: active ? 'rgba(16, 185, 129, 0.15)' : 'rgba(51, 65, 85, 0.3)',
+              color: active ? 'var(--status-positive-bright)' : 'var(--outline)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
             <Trophy size={18} />
           </div>
           <div>
@@ -104,12 +116,12 @@ export default function HitAnalyzerPane({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {isHit ? (
-                      <div style={{ background: 'var(--status-positive)', color: '#0b1326', borderRadius: 'var(--radius-full)', padding: '2px', display: 'flex' }}>
-                        <CheckCircle2 size={18} />
+                      <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-positive)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <CheckCircle2 size={16} />
                       </div>
                     ) : (
-                      <div style={{ background: 'var(--status-negative)', color: '#fff', borderRadius: 'var(--radius-full)', padding: '2px', display: 'flex' }}>
-                        <XCircle size={18} />
+                      <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-negative)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <XCircle size={16} />
                       </div>
                     )}
                     <span
@@ -221,7 +233,7 @@ export default function HitAnalyzerPane({
                 Awaiting Forecast Request
               </p>
               <p style={{ fontSize: '0.78rem', color: 'var(--outline)' }}>
-                Configure parameters and click <strong>Predict</strong> to project hit viability and historical matches.
+                Select a game from your private collection and click <strong>Predict</strong> to project hit viability and historical matches.
               </p>
             </div>
           )}

@@ -54,17 +54,24 @@
   - **Design System Alignment ([AGENTS/DESIGN.md](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/AGENTS/DESIGN.md)):**
     - Adheres to `GameMetrics` design system: Canvas `#0b1326`, Surfaces `#131b2e` / `#171f33`, 64px Glass Header (`backdrop-filter: blur(12px)`), Steam Cyan (`#66c0f4`), Emerald Hit (`#10b981`), Rose Flop (`#f43f5e`), Inter + JetBrains Mono typography with tabular lining figures.
   - **Authentication System ([frontend/src/components/LoginPage.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/LoginPage.jsx)):**
-    - Dedicated login page and modal supporting standard username/password credentials (demo mode works with any credentials).
+    - Dedicated login page and modal supporting standard username/password credentials.
+    - Fixed password input styling in [frontend/src/index.css](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/index.css) (dark `#101726` surface, `#334155` border, full-width alignment matching username input).
+    - Removed the "Demo Mode Active" tip box for a clean, professional studio authentication interface.
     - Social login connectors for **Google**, **Steam**, and **GitHub** with instant mock account creation.
     - Persistent session state stored in `localStorage` with user badge and logout capability.
-  - **Private Studio Projects Management ([frontend/src/components/PredictionStudio.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/PredictionStudio.jsx)):**
-    - Integrates directly with the backend SQLite database.
-    - Dropdown project selector showing all saved private games with their analysis status badges.
-    - `+ New Private Game` button to add new projects to the SQLite database.
-    - `Save Draft` button to persist parameter adjustments directly to SQLite.
-    - `Delete Project` button to remove games from the database.
-    - "Primary Genre" selector placed directly within the "Select Genres" area.
-    - Default automatic narrative vibe extraction (manual sliders removed).
+  - **Private Projects Collection Architecture ([frontend/src/components/PrivateProjectsCollection.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/PrivateProjectsCollection.jsx)):**
+    - "My Private Projects" organized as a clean collection of game cards modeled directly after `DatasetExplorer.jsx`.
+    - Removed redundant sorting/filtering dropdown (`Recently Saved`, Image 1) to keep the private studio workspace uncluttered and focused.
+    - Removed the duplicate empty-state panel when the database is empty (`media_1795278379017_b94e8e17.jpg`) since "+ Add New Game" is already prominently located in the collection header card.
+    - Fixed icon positioning with pixel-perfect square badges (`38x38px` Database icon, `34x34px` FileText and Trophy icons) and flex-centered SVG alignment across all cards, buttons, and inputs.
+    - Each game card displays: Project ID, Commercial Viability status badge (`HIT` / `FLOP` with hit probability % or `Awaiting Analysis`), title, developer, primary genre, price (`FREE` or `$USD`), rating tier, target platform icons (Windows, macOS, Linux), description pitch excerpt, and high-contrast narrative vibe meters (Hype, Story, Nostalgia).
+    - Card selection: Clicking a card selects it with an illuminated cyan border and glow, immediately loading any previously saved analysis into the right-side stacked panes.
+    - Card action controls: Direct "Predict" (executes forecast for this game), "Edit Details", and "Delete Project" from SQLite directly on each card without redundant intermediary action bars.
+  - **Dedicated Game Creation & Editor Page ([frontend/src/components/GameEditorPage.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/GameEditorPage.jsx)):**
+    - Clicking `+ Add New Game` or `Edit Details` opens a dedicated full-page form view.
+    - Top navigation with "← Back to My Projects" button, project header, and save controls.
+    - Includes all 11 studio parameters: Game Title, Steam Store Pitch / Description, Select Genres & Primary Genre dropdown, Game Modes & Steam Features, Steam Tags & Descriptors (custom input + popular tags), Developer Studio, Publisher, Launch Price ($ USD with continuous input and preset buttons), Target Platforms (Windows, macOS, Linux), and Steam Achievements count.
+    - Action controls: "Save to Database" and "Save & Predict" (persists to SQLite, returns to collection, selects game, and immediately triggers prediction).
   - **Dual-Pane Stacked Analyzer Architecture:**
     - Right side split into TWO vertically stacked panes with independent toggles:
       1. [frontend/src/components/DescriptionAnalyzerPane.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/DescriptionAnalyzerPane.jsx): Evaluates store pitch narrative signals (Hype, Story Depth, Nostalgia) with high-contrast meters.
@@ -79,7 +86,7 @@
   - **Minimal Status & SaaS Footer ([frontend/src/App.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/App.jsx)):**
     - Engine status indicator streamlined to minimal "Online" / "Offline".
     - Multi-column professional SaaS footer with empirical statistics, predictive architecture specs, quick links, and system status.
-  - **Verified Production Build:** `npm run build` transformed 1,506 modules in 4.34s with zero errors.
+  - **Verified Production Build:** `npm run build` transformed 1,507 modules in 4.91s with zero errors.
 
 ## 2. Dependencies & Runtime
 - **Backend:** `sqlite3` (built-in), `fastapi` 0.165.0, `uvicorn` 0.54.0, `pydantic` 2.13.5, `httpx` 0.28.1, `pytest` 9.2.0, `torch` (CUDA 12.1+), `transformers` 5.18.0, `peft` 0.21.2, `bitsandbytes` 0.50.2, `xgboost` 2.1.4, `scikit-learn` 1.6.1, `pandas` 2.2.3, `numpy` 2.2.3.
@@ -97,19 +104,20 @@ React Frontend (Vite :5173 - GameMetrics Design System)
    │         ▲                  High-Contrast Narrative Signal Bars
    │         └── Click "Load into Developer Studio" ──► Creates Private Game in SQLite
    │
-   └──► [PredictionStudio.jsx] (SQLite-Backed Private Projects)
-             │
-             ├──► GET/POST/PUT/DELETE /api/private-games ──────────────────────► SQLite DB (backend/steam_hit_predictor.db)
-             │
-             ├──► POST /api/private-games/{id}/analyze ────────────────────────► FastAPI Engine (:8000)
-             │                                                                      │
-             ├──► [DescriptionAnalyzerPane.jsx] (Toggle ON/OFF) ◄──────────────────┤
-             │      - Narrative Vibe Signals (Hype, Story, Nostalgia)               │
-             │                                                                      │
-             └──► [HitAnalyzerPane.jsx] (Toggle ON/OFF - requires Desc) ◄───────────┴──► Persists `latest_prediction` in SQLite
-                    - Commercial Hit / Flop Gauge + Probability %
-                    - Projected Community Reception Tier + Telemetry
-                    - 3 Closest Historical Comparables with AppIDs
+   ├──► [PrivateProjectsCollection.jsx] (Collection Grid of Saved Games)
+   │         │
+   │         ├──► [+ Add New Game / Edit Details] ──► [GameEditorPage.jsx] (Full Page Details Form)
+   │         │                                             │
+   │         │                                             └──► POST/PUT /api/private-games ──► SQLite DB
+   │         │
+   │         ├──► Select Game & Click "Predict" ──► POST /api/private-games/{id}/analyze
+   │         │                                           │
+   │         ├──► [DescriptionAnalyzerPane.jsx] ◄────────┤ (Live Narrative Signals)
+   │         │                                           │
+   │         └──► [HitAnalyzerPane.jsx] ◄────────────────┴──► Persists `latest_prediction` in SQLite
+   │                - Commercial Hit / Flop Gauge + Probability %
+   │                - Projected Community Reception Tier + Telemetry
+   │                - 3 Closest Historical Comparables with AppIDs
 ```
 
 ## 4. Next Step

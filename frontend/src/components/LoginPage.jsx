@@ -71,25 +71,6 @@ export default function LoginPage({ onLogin, onCancel }) {
           </p>
         </div>
 
-        {/* Demo Mode Badge */}
-        <div
-          style={{
-            background: 'rgba(16, 185, 129, 0.1)',
-            border: '1px solid rgba(74, 222, 128, 0.25)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '8px 12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '1.25rem'
-          }}
-        >
-          <CheckCircle2 size={16} style={{ color: 'var(--status-positive-bright)', flexShrink: 0 }} />
-          <span style={{ fontSize: '0.75rem', color: '#dae2fd' }}>
-            <strong>Demo Mode Active:</strong> Sign in with <em>any</em> username and password to create private projects.
-          </span>
-        </div>
-
         {/* Credentials Form */}
         <form onSubmit={handleStandardLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
           <div>
@@ -97,7 +78,17 @@ export default function LoginPage({ onLogin, onCancel }) {
               Studio Username or Email
             </label>
             <div style={{ position: 'relative' }}>
-              <User size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--outline)' }} />
+              <User
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--outline)',
+                  pointerEvents: 'none'
+                }}
+              />
               <input
                 type="text"
                 required
@@ -114,7 +105,17 @@ export default function LoginPage({ onLogin, onCancel }) {
               Password
             </label>
             <div style={{ position: 'relative' }}>
-              <Lock size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--outline)' }} />
+              <Lock
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--outline)',
+                  pointerEvents: 'none'
+                }}
+              />
               <input
                 type="password"
                 required

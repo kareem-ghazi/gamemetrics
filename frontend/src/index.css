@@ -240,7 +240,7 @@ body {
 }
 
 /* Form Inputs */
-input[type="text"], input[type="number"], select, textarea {
+input[type="text"], input[type="password"], input[type="number"], input[type="email"], input[type="search"], select, textarea {
   background-color: #101726;
   border: 1px solid #334155;
   color: var(--on-surface);
@@ -419,4 +419,16 @@ input[type=range]::-webkit-slider-thumb {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 1.25rem;
+}
+
+/* Universal SVG Icon Alignment & Positioning */
+svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+button svg, .btn-primary svg, .btn-secondary svg, .tag-chip svg, .badge-pill svg, .segmented-tab svg {
+  vertical-align: middle;
+  flex-shrink: 0;
 }

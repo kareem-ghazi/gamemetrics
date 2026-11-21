@@ -137,7 +137,19 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
       {/* Header Banner */}
       <div className="surface-card" style={{ padding: '1.25rem 1.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.25rem' }}>
-          <div style={{ background: 'rgba(102, 192, 244, 0.15)', padding: '8px', borderRadius: 'var(--radius-sm)', color: 'var(--primary)' }}>
+          <div
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'rgba(102, 192, 244, 0.15)',
+              color: 'var(--primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
             <Database size={20} />
           </div>
           <div>
@@ -184,7 +196,17 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
 
             {/* Keyword Search */}
             <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
-              <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--outline)' }} />
+              <Search
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--outline)',
+                  pointerEvents: 'none'
+                }}
+              />
               <input
                 type="text"
                 placeholder="Search title, developer, publisher..."
