@@ -71,7 +71,7 @@ export default function PrivateProjectsCollection({
           const current = data.find((g) => g.id === selectedGameId);
           if (current) onSelectGame(current);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [loadingPrediction]);
 
@@ -159,7 +159,7 @@ export default function PrivateProjectsCollection({
                 </h2>
               </div>
               <p style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)', marginTop: '2px' }}>
-                Manage custom game concepts, edit metadata, and execute commercial viability forecasts
+                Manage custom game concepts, edit metadata, and execute model forecasts
               </p>
             </div>
           </div>

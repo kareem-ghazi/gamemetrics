@@ -172,7 +172,7 @@ export default function App() {
                 </h1>
               </div>
               <p style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)', marginTop: '2px' }}>
-                Commercial Viability Intelligence & Market Forecasting for Steam Releases
+                Data-driven insights for successful launches
               </p>
             </div>
           </div>
@@ -200,7 +200,7 @@ export default function App() {
               className={`segmented-tab ${activeTab === 'explorer' ? 'active' : ''}`}
             >
               <Database size={15} style={{ color: activeTab === 'explorer' ? 'var(--primary)' : 'inherit' }} />
-              <span>Dataset Explorer</span>
+              <span>Games Database</span>
             </button>
           </div>
 
@@ -363,7 +363,7 @@ export default function App() {
                 </span>
               </div>
               <p style={{ fontSize: '0.8rem', color: 'var(--outline)', lineHeight: 1.5 }}>
-                Commercial viability forecasting and video game market intelligence, transforming historical Steam telemetry into predictive success models.
+                Data-driven insights for successful launches.
               </p>
             </div>
 
@@ -377,19 +377,19 @@ export default function App() {
                   onClick={() => setActiveTab('overview')}
                   style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block' }}
                 >
-                  → Platform Overview & Benchmarks
+                  Overview
                 </span>
                 <span
                   onClick={() => setActiveTab('studio')}
                   style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block' }}
                 >
-                  → Developer Prediction Studio
+                  Developer Studio
                 </span>
                 <span
                   onClick={() => setActiveTab('explorer')}
                   style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block' }}
                 >
-                  → Explore 27,810 Games Archive
+                  Games Database
                 </span>
               </div>
             </div>

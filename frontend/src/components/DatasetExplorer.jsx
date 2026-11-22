@@ -160,10 +160,10 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
           </div>
           <div>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.01em' }}>
-              Dataset Explorer
+              Games Database
             </h2>
             <p style={{ fontSize: '0.825rem', color: 'var(--on-surface-variant)' }}>
-              Exploring <span className="font-mono" style={{ color: '#fff', fontWeight: 700 }}>{totalGames.toLocaleString()}</span> verified Steam releases across stratified splits
+              Exploring <span className="font-mono" style={{ color: '#fff', fontWeight: 700 }}>{totalGames.toLocaleString()}</span> verified games releases across different platforms
             </p>
           </div>
         </div>

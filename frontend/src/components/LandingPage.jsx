@@ -20,7 +20,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
           }}
         >
           <span className="pulsating-dot" style={{ backgroundColor: 'var(--primary)' }} />
-          <span>GAMEMETRICS // COMMERCIAL INTELLIGENCE</span>
+          <span>Built for game developers, analysts & publishers</span>
         </div>
 
         <h1
@@ -33,7 +33,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             marginBottom: '1.25rem'
           }}
         >
-          Predict Steam Hit Potential <br />
+          Predict Game Potential <br />
           <span style={{ background: 'linear-gradient(90deg, #66c0f4 0%, #38bdf8 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
             Before Writing Code
           </span>
@@ -48,7 +48,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             marginBottom: '2rem'
           }}
         >
-          Empirical commercial viability forecasting powered by <strong>27,810 verified historical releases</strong>, <strong>194 continuous market dimensions</strong>, and automated store pitch narrative analysis.
+          A web-based system that allows game developers and publishers to search a database of released games (mainly Steam games) and to test their unreleased games against success prediction and game description analysis models.
         </p>
 
         {/* Action CTAs */}
@@ -68,7 +68,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             style={{ padding: '12px 24px', fontSize: '0.95rem' }}
           >
             <Database size={16} />
-            <span>Explore Dataset Archive</span>
+            <span>Explore Games Archive</span>
           </button>
         </div>
       </section>
@@ -80,7 +80,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             27,810
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
-            Verified Steam Releases
+            Verified Game Releases
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
             Filtered strictly ≥50 community reviews
@@ -89,13 +89,13 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--status-positive-bright)', marginBottom: '4px' }}>
-            96.26%
+            85%+
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
-            Holdout Test Accuracy
+            Overall Accuracy
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-            96.70% F1-Score on unseen test split
+            85% accuracy score on unseen test split
           </div>
         </div>
 
@@ -104,7 +104,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             194
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
-            Market Dimensions
+            Market Variables
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
             Tags, categories, genres & pricing
@@ -113,7 +113,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: '#fbbf24', marginBottom: '4px' }}>
-            &lt; 15 ms
+            &lt; 10 s
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
             Inference Latency
@@ -128,10 +128,10 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
       <section style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         <div style={{ textAlign: 'center', maxWidth: '600px', margin: '0 auto' }}>
           <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.015em', marginBottom: '0.5rem' }}>
-            Dual-Phase Predictive Intelligence
+            Dual-Part Predictive Intelligence
           </h2>
           <p style={{ fontSize: '0.9rem', color: 'var(--on-surface-variant)' }}>
-            Unifying qualitative pitch narrative depth with quantitative tabular dimensions
+            Unifying description narrative depth with quantitative game features
           </p>
         </div>
 
@@ -166,7 +166,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
               Commercial Hit Analyzer
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)', lineHeight: 1.5, marginBottom: '1rem' }}>
-              Synthesizes platform availability, price tiers, multi-label categories, and genre indicators to calculate commercial hit probability.
+              Utilizes platform availability, price tiers, multi-label categories, and genre indicators to calculate commercial hit probability.
             </p>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem', color: 'var(--outline)' }}>
               <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
