@@ -287,7 +287,8 @@ export default function PrivateProjectsCollection({
             const vibe = pred?.vibe_scores;
 
             // Platform support detection
-            const plats = (g.platforms || 'windows').toLowerCase();
+            const rawPlats = g.platforms || 'windows';
+            const plats = Array.isArray(rawPlats) ? rawPlats.join(';').toLowerCase() : String(rawPlats).toLowerCase();
             const hasWin = plats.includes('windows') || plats.includes('win');
             const hasMac = plats.includes('mac');
             const hasLinux = plats.includes('linux');
@@ -383,7 +384,7 @@ export default function PrivateProjectsCollection({
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--outline)', marginBottom: '4px' }}>
                         <span style={{ fontWeight: 600, color: 'var(--on-surface-variant)' }}>Narrative Signals:</span>
                         <span className="font-mono" style={{ color: '#fff', fontSize: '0.7rem' }}>
-                          H {vibe.hype_score.toFixed(1)} • S {vibe.story_score.toFixed(1)} • N {vibe.nostalgia_score.toFixed(1)}
+                          H {Number(vibe.hype_score ?? 0).toFixed(1)} • S {Number(vibe.story_score ?? 0).toFixed(1)} • N {Number(vibe.nostalgia_score ?? 0).toFixed(1)}
                         </span>
                       </div>
 
@@ -393,7 +394,7 @@ export default function PrivateProjectsCollection({
                           <div
                             style={{
                               height: '100%',
-                              width: `${(vibe.hype_score / 10) * 100}%`,
+                              width: `${Math.min(100, Math.max(0, (Number(vibe.hype_score ?? 0) / 10) * 100))}%`,
                               background: 'linear-gradient(90deg, #38bdf8 0%, #66c0f4 100%)',
                               boxShadow: '0 0 6px rgba(102, 192, 244, 0.4)'
                             }}
@@ -405,7 +406,7 @@ export default function PrivateProjectsCollection({
                           <div
                             style={{
                               height: '100%',
-                              width: `${(vibe.story_score / 10) * 100}%`,
+                              width: `${Math.min(100, Math.max(0, (Number(vibe.story_score ?? 0) / 10) * 100))}%`,
                               background: 'linear-gradient(90deg, #9333ea 0%, #c084fc 100%)',
                               boxShadow: '0 0 6px rgba(192, 132, 252, 0.4)'
                             }}
@@ -417,7 +418,7 @@ export default function PrivateProjectsCollection({
                           <div
                             style={{
                               height: '100%',
-                              width: `${(vibe.nostalgia_score / 10) * 100}%`,
+                              width: `${Math.min(100, Math.max(0, (Number(vibe.nostalgia_score ?? 0) / 10) * 100))}%`,
                               background: 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)',
                               boxShadow: '0 0 6px rgba(245, 158, 11, 0.4)'
                             }}

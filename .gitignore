@@ -96,3 +96,4 @@ desktop.ini
 
 # Other
 .archive/
+frontend-static/*

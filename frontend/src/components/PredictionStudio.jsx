@@ -91,25 +91,19 @@ export default function PredictionStudio({
     fetchPrivateGames();
   }, [currentUser]);
 
-  // Load a private game from SQLite into form
+  // Load a private game into form
   const loadGameIntoForm = (game) => {
     setSelectedGameId(game.id);
-    const parsedGenres = (game.genres || 'Action;Indie')
-      .split(';')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const parsedCats = (game.categories || 'Single-player')
-      .split(';')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const parsedTags = (game.steamspy_tags || '')
-      .split(';')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const parsedPlats = (game.platforms || 'windows')
-      .split(';')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
+    const toArray = (val, defaultVal = []) => {
+      if (!val) return defaultVal;
+      if (Array.isArray(val)) return val;
+      return String(val).split(';').map((s) => s.trim()).filter(Boolean);
+    };
+
+    const parsedGenres = toArray(game.genres, ['Action', 'Indie']);
+    const parsedCats = toArray(game.categories, ['Single-player']);
+    const parsedTags = toArray(game.steamspy_tags, []);
+    const parsedPlats = toArray(game.platforms, ['windows']).map((p) => p.toLowerCase());
 
     setFormData({
       name: game.name || 'Untitled Game',

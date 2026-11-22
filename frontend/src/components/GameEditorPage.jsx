@@ -55,22 +55,16 @@ export default function GameEditorPage({
   // Initialize data if editing or importing
   useEffect(() => {
     if (initialGame) {
-      const parsedGenres = (initialGame.genres || 'Action;Indie')
-        .split(';')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const parsedCats = (initialGame.categories || 'Single-player')
-        .split(';')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const parsedTags = (initialGame.steamspy_tags || '')
-        .split(';')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const parsedPlats = (initialGame.platforms || 'windows')
-        .split(';')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
+      const toArray = (val, defaultVal = []) => {
+        if (!val) return defaultVal;
+        if (Array.isArray(val)) return val;
+        return String(val).split(';').map((s) => s.trim()).filter(Boolean);
+      };
+
+      const parsedGenres = toArray(initialGame.genres, ['Action', 'Indie']);
+      const parsedCats = toArray(initialGame.categories, ['Single-player']);
+      const parsedTags = toArray(initialGame.steamspy_tags, []);
+      const parsedPlats = toArray(initialGame.platforms, ['windows']).map((s) => s.toLowerCase());
 
       setFormData({
         name: initialGame.name || '',

@@ -129,7 +129,8 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
 
   // Platform helpers for the inspection pane
   const getPlatformsList = (game) => {
-    const p = (game.platforms || 'windows').toLowerCase();
+    const raw = game.platforms || 'windows';
+    const p = Array.isArray(raw) ? raw.join(';').toLowerCase() : String(raw).toLowerCase();
     return {
       windows: p.includes('win'),
       mac: p.includes('mac'),
@@ -139,7 +140,8 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
 
   const parseDelimited = (str) => {
     if (!str) return [];
-    return str.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+    if (Array.isArray(str)) return str;
+    return String(str).split(/[;,]/).map((s) => s.trim()).filter(Boolean);
   };
 
   return (

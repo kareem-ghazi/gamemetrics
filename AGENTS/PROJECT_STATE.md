@@ -104,7 +104,17 @@
   - **Minimal Status & SaaS Footer ([frontend/src/App.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/App.jsx)):**
     - Engine status indicator streamlined to minimal "Online" / "Offline".
     - Multi-column professional SaaS footer with empirical statistics, predictive architecture specs, quick links, and system status.
-  - **Verified Production Build:** `npm run build` transformed 1,507 modules in 4.91s with zero errors.
+  - **Static Prototype Frontend Build ([frontend-static/](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend-static/)):**
+    - Built a 100% self-contained static prototype version of GameMetrics for rapid prototyping, UI evaluation, and offline demonstrations without requiring FastAPI, SQLite, PyTorch, or GPU models.
+    - **Dataset Embedding & Browsing ([frontend-static/src/mock/placeholder_games.json](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend-static/src/mock/placeholder_games.json)):** Curated 130 realistic Steam releases sampled from `cleaned_data/` across all splits (`train`, `valid`, `test`), genres, prices, and ratings.
+    - **In-Memory Query Engine ([frontend-static/src/mock/mockService.js](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend-static/src/mock/mockService.js)):** Client-side instant filtering by partition split, hit/flop viability, genre, price bracket, community rating, search query, and multi-tier sorting.
+    - **Simulated Tool Execution with Random Placeholder Outputs:**
+      - *Game Description Analyzer:* Outputs realistic randomized Hype Score (4.8 - 9.6), Story Depth (3.8 - 9.7), Nostalgia (2.5 - 8.9), and narrative sentiment trajectory summaries.
+      - *Commercial Hit Viability Analyzer:* Outputs randomized Hit vs Flop classifications, win probability percentage (18% - 98%), predicted community reception tier, telemetry brackets, and 3 closest historical comparables from the placeholder dataset.
+      - Injects a realistic 650ms asynchronous processing latency to exercise UI spinner states.
+    - **Browser Persistence:** Client-side private project management (CRUD) stored in browser `localStorage`.
+    - **Independent Build & Execution:** Built production bundle (`npm --prefix frontend-static run build`) producing `frontend-static/dist/` in 5.98s.
+  - **Verified Production Build:** `npm run build` transformed 1,507 modules in 4.39s with zero errors.
 
 ## 2. Dependencies & Runtime
 - **Backend:** `sqlite3` (built-in), `fastapi` 0.165.0, `uvicorn` 0.54.0, `pydantic` 2.13.5, `httpx` 0.28.1, `pytest` 9.2.0, `torch` (CUDA 12.1+), `transformers` 5.18.0, `peft` 0.21.2, `bitsandbytes` 0.50.2, `xgboost` 2.1.4, `scikit-learn` 1.6.1, `pandas` 2.2.3, `numpy` 2.2.3.

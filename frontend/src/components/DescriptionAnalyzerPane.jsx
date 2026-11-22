@@ -89,90 +89,96 @@ export default function DescriptionAnalyzerPane({
                 Analyzing store pitch text and extracting qualitative narrative signals...
               </p>
             </div>
-          ) : result?.vibe_scores ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {/* Archetype Highlight */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(6, 14, 32, 0.6)', padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(51, 65, 85, 0.4)' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
-                  Narrative Profile:
-                </span>
-                <span className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600 }}>
-                  {result.vibe_scores.hype_score >= 8.0 ? 'High-Momentum Commercial Concept' :
-                   result.vibe_scores.story_score >= 8.0 ? 'Lore-Rich Narrative Universe' :
-                   result.vibe_scores.nostalgia_score >= 8.0 ? 'Classic Retro Nostalgia' : 'Balanced Gameplay Focus'}
-                </span>
-              </div>
+          ) : result?.vibe_scores ? (() => {
+            const hype = Number(result.vibe_scores.hype_score ?? 0);
+            const story = Number(result.vibe_scores.story_score ?? 0);
+            const nostalgia = Number(result.vibe_scores.nostalgia_score ?? 0);
 
-              {/* Hype */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--on-surface-variant)' }}>
-                    <Flame size={14} style={{ color: 'var(--primary)' }} /> Hype & Excitement
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {/* Archetype Highlight */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(6, 14, 32, 0.6)', padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(51, 65, 85, 0.4)' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
+                    Narrative Profile:
                   </span>
-                  <strong className="font-mono" style={{ color: 'var(--primary)', fontSize: '0.825rem' }}>
-                    {result.vibe_scores.hype_score.toFixed(1)} <span style={{ color: 'var(--outline)', fontWeight: 400 }}>/ 10.0</span>
-                  </strong>
+                  <span className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600 }}>
+                    {hype >= 8.0 ? 'High-Momentum Commercial Concept' :
+                     story >= 8.0 ? 'Lore-Rich Narrative Universe' :
+                     nostalgia >= 8.0 ? 'Classic Retro Nostalgia' : 'Balanced Gameplay Focus'}
+                  </span>
                 </div>
-                <div style={{ height: '7px', background: '#101726', border: '1px solid #334155', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${(result.vibe_scores.hype_score / 10) * 100}%`,
-                      background: 'linear-gradient(90deg, #38bdf8 0%, #66c0f4 100%)',
-                      borderRadius: 'var(--radius-sm)',
-                      boxShadow: '0 0 8px rgba(102, 192, 244, 0.4)'
-                    }}
-                  />
-                </div>
-              </div>
 
-              {/* Story */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--on-surface-variant)' }}>
-                    <BookOpen size={14} style={{ color: '#c084fc' }} /> Narrative & Lore Depth
-                  </span>
-                  <strong className="font-mono" style={{ color: '#c084fc', fontSize: '0.825rem' }}>
-                    {result.vibe_scores.story_score.toFixed(1)} <span style={{ color: 'var(--outline)', fontWeight: 400 }}>/ 10.0</span>
-                  </strong>
+                {/* Hype */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--on-surface-variant)' }}>
+                      <Flame size={14} style={{ color: 'var(--primary)' }} /> Hype & Excitement
+                    </span>
+                    <strong className="font-mono" style={{ color: 'var(--primary)', fontSize: '0.825rem' }}>
+                      {hype.toFixed(1)} <span style={{ color: 'var(--outline)', fontWeight: 400 }}>/ 10.0</span>
+                    </strong>
+                  </div>
+                  <div style={{ height: '7px', background: '#101726', border: '1px solid #334155', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.min(100, Math.max(0, (hype / 10) * 100))}%`,
+                        background: 'linear-gradient(90deg, #38bdf8 0%, #66c0f4 100%)',
+                        borderRadius: 'var(--radius-sm)',
+                        boxShadow: '0 0 8px rgba(102, 192, 244, 0.4)'
+                      }}
+                    />
+                  </div>
                 </div>
-                <div style={{ height: '7px', background: '#101726', border: '1px solid #334155', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${(result.vibe_scores.story_score / 10) * 100}%`,
-                      background: 'linear-gradient(90deg, #9333ea 0%, #c084fc 100%)',
-                      borderRadius: 'var(--radius-sm)',
-                      boxShadow: '0 0 8px rgba(192, 132, 252, 0.4)'
-                    }}
-                  />
-                </div>
-              </div>
 
-              {/* Nostalgia */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--on-surface-variant)' }}>
-                    <Clock size={14} style={{ color: '#fbbf24' }} /> Nostalgia & Vintage Appeal
-                  </span>
-                  <strong className="font-mono" style={{ color: '#fbbf24', fontSize: '0.825rem' }}>
-                    {result.vibe_scores.nostalgia_score.toFixed(1)} <span style={{ color: 'var(--outline)', fontWeight: 400 }}>/ 10.0</span>
-                  </strong>
+                {/* Story */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--on-surface-variant)' }}>
+                      <BookOpen size={14} style={{ color: '#c084fc' }} /> Narrative & Lore Depth
+                    </span>
+                    <strong className="font-mono" style={{ color: '#c084fc', fontSize: '0.825rem' }}>
+                      {story.toFixed(1)} <span style={{ color: 'var(--outline)', fontWeight: 400 }}>/ 10.0</span>
+                    </strong>
+                  </div>
+                  <div style={{ height: '7px', background: '#101726', border: '1px solid #334155', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.min(100, Math.max(0, (story / 10) * 100))}%`,
+                        background: 'linear-gradient(90deg, #9333ea 0%, #c084fc 100%)',
+                        borderRadius: 'var(--radius-sm)',
+                        boxShadow: '0 0 8px rgba(192, 132, 252, 0.4)'
+                      }}
+                    />
+                  </div>
                 </div>
-                <div style={{ height: '7px', background: '#101726', border: '1px solid #334155', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${(result.vibe_scores.nostalgia_score / 10) * 100}%`,
-                      background: 'linear-gradient(90deg, #d97706 0%, #fbbf24 100%)',
-                      borderRadius: 'var(--radius-sm)',
-                      boxShadow: '0 0 8px rgba(251, 191, 36, 0.4)'
-                    }}
-                  />
+
+                {/* Nostalgia */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--on-surface-variant)' }}>
+                      <Clock size={14} style={{ color: '#fbbf24' }} /> Nostalgia & Vintage Appeal
+                    </span>
+                    <strong className="font-mono" style={{ color: '#fbbf24', fontSize: '0.825rem' }}>
+                      {nostalgia.toFixed(1)} <span style={{ color: 'var(--outline)', fontWeight: 400 }}>/ 10.0</span>
+                    </strong>
+                  </div>
+                  <div style={{ height: '7px', background: '#101726', border: '1px solid #334155', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.min(100, Math.max(0, (nostalgia / 10) * 100))}%`,
+                        background: 'linear-gradient(90deg, #d97706 0%, #fbbf24 100%)',
+                        borderRadius: 'var(--radius-sm)',
+                        boxShadow: '0 0 8px rgba(251, 191, 36, 0.4)'
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
+            );
+          })() : (
             <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--outline)' }}>
               <Sparkles size={28} style={{ color: 'var(--primary)', margin: '0 auto 0.5rem', opacity: 0.8 }} />
               <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)', marginBottom: '0.75rem' }}>

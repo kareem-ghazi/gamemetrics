@@ -13,6 +13,42 @@ import LoginPage from './components/LoginPage';
 
 const API_BASE = 'http://127.0.0.1:8000';
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, errorInfo) {
+    console.error('ErrorBoundary caught:', error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: '3rem 2rem', maxWidth: '750px', margin: '3rem auto', background: '#101726', border: '1px solid rgba(244, 63, 94, 0.4)', borderRadius: '8px', color: '#fff', textAlign: 'center' }}>
+          <h2 style={{ fontSize: '1.25rem', color: '#f43f5e', marginBottom: '0.75rem' }}>An error occurred rendering this view</h2>
+          <p style={{ fontSize: '0.85rem', color: 'var(--outline)', marginBottom: '1.25rem' }}>
+            {this.state.error?.message || 'Unexpected application error.'}
+          </p>
+          <button
+            onClick={() => {
+              this.setState({ hasError: false, error: null });
+              window.location.reload();
+            }}
+            className="btn-primary"
+            style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+          >
+            Reload View
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'studio' | 'explorer' | 'login'
   const [studioMode, setStudioMode] = useState('collection'); // 'collection' | 'create' | 'edit'
@@ -258,87 +294,89 @@ export default function App() {
 
       {/* Main Content Area */}
       <main style={{ flex: 1, maxWidth: '1600px', width: '100%', margin: '0 auto', padding: '1.75rem 2rem' }}>
-        {activeTab === 'overview' && (
-          <LandingPage
-            onNavigateToStudio={() => setActiveTab('studio')}
-            onNavigateToExplorer={() => setActiveTab('explorer')}
-          />
-        )}
-
-        {activeTab === 'login' && (
-          <LoginPage
-            onLogin={handleLoginSuccess}
-            onCancel={() => setActiveTab('studio')}
-          />
-        )}
-
-        {activeTab === 'studio' && (
-          studioMode === 'collection' ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 0.95fr)', gap: '1.75rem', alignItems: 'start' }}>
-              {/* Left Column: Private Projects Collection */}
-              <PrivateProjectsCollection
-                currentUser={user}
-                selectedGameId={selectedGameId}
-                onSelectGame={handleSelectGame}
-                onPredictGame={handlePredictGame}
-                loadingPrediction={loadingPrediction}
-                onAddNewGame={() => setStudioMode('create')}
-                onEditGame={(game) => {
-                  setEditingGame(game);
-                  setStudioMode('edit');
-                }}
-                descriptionAnalyzerActive={descriptionAnalyzerActive}
-                hitAnalyzerActive={hitAnalyzerActive}
-              />
-
-              {/* Right Column: TWO Panes Stacked on Top of Each Other */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                {/* Top Pane: Game Description Analyzer */}
-                <DescriptionAnalyzerPane
-                  active={descriptionAnalyzerActive}
-                  onToggleActive={handleToggleDescriptionAnalyzer}
-                  result={predictionResult}
-                  loading={loadingPrediction}
-                />
-
-                {/* Bottom Pane: Commercial Hit Analyzer */}
-                <HitAnalyzerPane
-                  active={hitAnalyzerActive}
-                  onToggleActive={handleToggleHitAnalyzer}
-                  result={predictionResult}
-                  loading={loadingPrediction}
-                />
-              </div>
-            </div>
-          ) : (
-            <GameEditorPage
-              mode={studioMode}
-              initialGame={studioMode === 'edit' ? editingGame : importedGame}
-              currentUser={user}
-              onCancel={() => {
-                setStudioMode('collection');
-                setImportedGame(null);
-                setEditingGame(null);
-              }}
-              onSaveSuccess={(savedGame, andPredict) => {
-                setStudioMode('collection');
-                setSelectedGameId(savedGame.id);
-                setSelectedGame(savedGame);
-                setImportedGame(null);
-                setEditingGame(null);
-                if (andPredict) {
-                  handlePredictGame(savedGame.id);
-                }
-              }}
+        <ErrorBoundary>
+          {activeTab === 'overview' && (
+            <LandingPage
+              onNavigateToStudio={() => setActiveTab('studio')}
+              onNavigateToExplorer={() => setActiveTab('explorer')}
             />
-          )
-        )}
+          )}
 
-        {activeTab === 'explorer' && (
-          <DatasetExplorer
-            onSelectGameForStudio={handleGameSelectFromExplorer}
-          />
-        )}
+          {activeTab === 'login' && (
+            <LoginPage
+              onLogin={handleLoginSuccess}
+              onCancel={() => setActiveTab('studio')}
+            />
+          )}
+
+          {activeTab === 'studio' && (
+            studioMode === 'collection' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 0.95fr)', gap: '1.75rem', alignItems: 'start' }}>
+                {/* Left Column: Private Projects Collection */}
+                <PrivateProjectsCollection
+                  currentUser={user}
+                  selectedGameId={selectedGameId}
+                  onSelectGame={handleSelectGame}
+                  onPredictGame={handlePredictGame}
+                  loadingPrediction={loadingPrediction}
+                  onAddNewGame={() => setStudioMode('create')}
+                  onEditGame={(game) => {
+                    setEditingGame(game);
+                    setStudioMode('edit');
+                  }}
+                  descriptionAnalyzerActive={descriptionAnalyzerActive}
+                  hitAnalyzerActive={hitAnalyzerActive}
+                />
+
+                {/* Right Column: TWO Panes Stacked on Top of Each Other */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  {/* Top Pane: Game Description Analyzer */}
+                  <DescriptionAnalyzerPane
+                    active={descriptionAnalyzerActive}
+                    onToggleActive={handleToggleDescriptionAnalyzer}
+                    result={predictionResult}
+                    loading={loadingPrediction}
+                  />
+
+                  {/* Bottom Pane: Commercial Hit Analyzer */}
+                  <HitAnalyzerPane
+                    active={hitAnalyzerActive}
+                    onToggleActive={handleToggleHitAnalyzer}
+                    result={predictionResult}
+                    loading={loadingPrediction}
+                  />
+                </div>
+              </div>
+            ) : (
+              <GameEditorPage
+                mode={studioMode}
+                initialGame={studioMode === 'edit' ? editingGame : importedGame}
+                currentUser={user}
+                onCancel={() => {
+                  setStudioMode('collection');
+                  setImportedGame(null);
+                  setEditingGame(null);
+                }}
+                onSaveSuccess={(savedGame, andPredict) => {
+                  setStudioMode('collection');
+                  setSelectedGameId(savedGame.id);
+                  setSelectedGame(savedGame);
+                  setImportedGame(null);
+                  setEditingGame(null);
+                  if (andPredict) {
+                    handlePredictGame(savedGame.id);
+                  }
+                }}
+              />
+            )
+          )}
+
+          {activeTab === 'explorer' && (
+            <DatasetExplorer
+              onSelectGameForStudio={handleGameSelectFromExplorer}
+            />
+          )}
+        </ErrorBoundary>
       </main>
 
       {/* Professional SaaS Footer */}
