@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Search, Filter, Database, ArrowRight, RefreshCw, AlertCircle,
-  ChevronLeft, ChevronRight, RotateCcw, Layers, Sparkles
+  ChevronLeft, ChevronRight, RotateCcw, X, Monitor, Apple, Terminal,
+  CheckCircle2, XCircle, Tag, Sliders, BarChart2, BookOpen, Layers
 } from 'lucide-react';
 
 const API_BASE = 'http://127.0.0.1:8000';
@@ -11,6 +12,9 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
   const [totalGames, setTotalGames] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Selected game for the inspection detail pane
+  const [selectedGameForDetails, setSelectedGameForDetails] = useState(null);
 
   // Filters & Controls
   const [selectedSplit, setSelectedSplit] = useState('all'); // 'all' | 'train' | 'valid' | 'test'
@@ -45,6 +49,17 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
       })
       .catch((err) => console.warn('Metadata fetch notice:', err));
   }, []);
+
+  // Listen for Escape key to close the inspection detail pane
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && selectedGameForDetails) {
+        setSelectedGameForDetails(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedGameForDetails]);
 
   const fetchGames = () => {
     setLoading(true);
@@ -110,33 +125,22 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
     return 'badge-negative';
   };
 
-  const getSplitBadgeStyle = (split) => {
-    const s = (split || 'train').toLowerCase();
-    if (s === 'train' || s === 'training') {
-      return {
-        bg: 'rgba(56, 189, 248, 0.12)',
-        color: '#38bdf8',
-        border: '1px solid rgba(56, 189, 248, 0.35)',
-        label: 'TRAINING'
-      };
-    }
-    if (s === 'valid' || s === 'validation') {
-      return {
-        bg: 'rgba(192, 132, 252, 0.12)',
-        color: '#c084fc',
-        border: '1px solid rgba(192, 132, 252, 0.35)',
-        label: 'VALIDATION'
-      };
-    }
+  const totalPages = Math.ceil(totalGames / pageSize);
+
+  // Platform helpers for the inspection pane
+  const getPlatformsList = (game) => {
+    const p = (game.platforms || 'windows').toLowerCase();
     return {
-      bg: 'rgba(251, 191, 36, 0.12)',
-      color: '#fbbf24',
-      border: '1px solid rgba(251, 191, 36, 0.35)',
-      label: 'TESTING'
+      windows: p.includes('win'),
+      mac: p.includes('mac'),
+      linux: p.includes('linux')
     };
   };
 
-  const totalPages = Math.ceil(totalGames / pageSize);
+  const parseDelimited = (str) => {
+    if (!str) return [];
+    return str.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -305,23 +309,6 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
               alignItems: 'end'
             }}
           >
-            {/* Split Filter Dropdown */}
-            <div>
-              <label style={{ fontSize: '0.72rem', color: 'var(--outline)', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
-                Dataset Partition
-              </label>
-              <select
-                value={selectedSplit}
-                onChange={(e) => { setSelectedSplit(e.target.value); setPage(0); }}
-                style={{ height: '34px', fontSize: '0.8rem', padding: '4px 10px' }}
-              >
-                <option value="all">All Splits ({splitCounts.all ? splitCounts.all.toLocaleString() : '27,810'})</option>
-                <option value="train">Training Split ({splitCounts.train ? splitCounts.train.toLocaleString() : '22,248'} • 80%)</option>
-                <option value="valid">Validation Split ({splitCounts.valid ? splitCounts.valid.toLocaleString() : '2,781'} • 10%)</option>
-                <option value="test">Testing Split ({splitCounts.test ? splitCounts.test.toLocaleString() : '2,781'} • 10%)</option>
-              </select>
-            </div>
-
             {/* Genre Filter */}
             <div>
               <label style={{ fontSize: '0.72rem', color: 'var(--outline)', fontWeight: 600, display: 'block', marginBottom: '3px' }}>
@@ -456,37 +443,33 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
         </div>
       ) : (
         <>
-          {/* Games Grid */}
+          {/* Games Grid (Clicking a card opens the Game Information Pane) */}
           <div className="grid-cards">
             {games.map((g) => {
-              const splitStyle = getSplitBadgeStyle(g.split);
+              const isSelected = selectedGameForDetails?.appid === g.appid;
               return (
                 <div
                   key={g.appid}
+                  onClick={() => setSelectedGameForDetails(g)}
                   className="surface-card surface-card-hover"
-                  style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                  style={{
+                    padding: '1.25rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    borderColor: isSelected ? 'var(--primary)' : undefined,
+                    boxShadow: isSelected ? '0 0 20px rgba(102, 192, 244, 0.35)' : undefined
+                  }}
                 >
                   <div>
-                    {/* Header: AppID + Split Pill + Hit Badge */}
+                    {/* Header: AppID + Hit Badge */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
-                          <span className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--outline)' }}>
+                          <span className="font-mono" style={{ fontSize: '0.68rem', color: isSelected ? 'var(--primary)' : 'var(--outline)', fontWeight: 600 }}>
                             APPID: {g.appid}
-                          </span>
-                          <span
-                            className="badge-pill"
-                            style={{
-                              fontSize: '0.6rem',
-                              padding: '1px 5px',
-                              fontWeight: 700,
-                              letterSpacing: '0.04em',
-                              background: splitStyle.bg,
-                              color: splitStyle.color,
-                              border: splitStyle.border
-                            }}
-                          >
-                            {splitStyle.label}
                           </span>
                         </div>
                         <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', lineHeight: 1.3 }}>
@@ -584,16 +567,35 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                     </div>
                   </div>
 
-                  {onSelectGameForStudio && (
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <button
-                      onClick={() => onSelectGameForStudio(g)}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedGameForDetails(g);
+                      }}
                       className="btn-secondary"
-                      style={{ width: '100%', fontSize: '0.8rem', padding: '7px 10px' }}
+                      style={{ flex: 1, fontSize: '0.8rem', padding: '7px 10px', justifyContent: 'center' }}
                     >
-                      <span>Load into Developer Studio</span>
-                      <ArrowRight size={13} />
+                      <BookOpen size={13} />
+                      <span>View Details</span>
                     </button>
-                  )}
+
+                    {onSelectGameForStudio && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectGameForStudio(g);
+                        }}
+                        className="btn-primary"
+                        style={{ fontSize: '0.8rem', padding: '7px 12px', justifyContent: 'center' }}
+                        title="Load into Developer Studio"
+                      >
+                        <ArrowRight size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -627,6 +629,376 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
           )}
         </>
       )}
+
+      {/* =========================================================================
+          Detailed Game Inspection Pane (Slide-over Drawer with Backdrop Blur)
+          ========================================================================= */}
+      {selectedGameForDetails && (() => {
+        const d = selectedGameForDetails;
+        const plats = getPlatformsList(d);
+        const genres = parseDelimited(d.genres);
+        const categories = parseDelimited(d.categories);
+        const tags = parseDelimited(d.steamspy_tags);
+        const descriptionText = d.clean_description || d.short_description || 'No detailed store pitch description available.';
+
+        return (
+          <>
+            {/* Backdrop Overlay */}
+            <div
+              onClick={() => setSelectedGameForDetails(null)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(11, 19, 38, 0.75)',
+                backdropFilter: 'blur(8px)',
+                zIndex: 90,
+                transition: 'opacity 0.2s ease'
+              }}
+            />
+
+            {/* Slide-over Inspection Pane */}
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="game-detail-title"
+              style={{
+                position: 'fixed',
+                top: 0,
+                right: 0,
+                width: 'min(580px, 100vw)',
+                height: '100vh',
+                background: '#0b1326',
+                borderLeft: '1px solid rgba(102, 192, 244, 0.35)',
+                boxShadow: '-12px 0 40px rgba(0, 0, 0, 0.7)',
+                zIndex: 100,
+                display: 'flex',
+                flexDirection: 'column',
+                overflowY: 'auto'
+              }}
+            >
+              {/* Pane Sticky Header */}
+              <div
+                style={{
+                  padding: '1.5rem',
+                  borderBottom: '1px solid rgba(51, 65, 85, 0.5)',
+                  background: 'linear-gradient(180deg, #131b2e 0%, #0b1326 100%)',
+                  position: 'sticky',
+                  top: 0,
+                  zIndex: 20
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                      APPID: {d.appid}
+                    </span>
+                    <span
+                      className={`badge-pill ${d.is_hit === 1 ? 'badge-overwhelmingly-positive' : 'badge-negative'}`}
+                      style={{ fontSize: '0.7rem', padding: '2px 8px' }}
+                    >
+                      {d.is_hit === 1 ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                      <span>{d.is_hit === 1 ? 'COMMERCIAL HIT' : 'UNDERPERFORMER'}</span>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGameForDetails(null)}
+                    className="btn-secondary"
+                    style={{ width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    title="Close details (Esc)"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <h2 id="game-detail-title" style={{ fontSize: '1.45rem', fontWeight: 800, color: '#fff', lineHeight: 1.25, marginBottom: '6px' }}>
+                  {d.name}
+                </h2>
+
+                <p style={{ fontSize: '0.825rem', color: 'var(--outline)', lineHeight: 1.4 }}>
+                  by <span style={{ color: '#fff', fontWeight: 600 }}>{d.developer}</span>
+                  {d.publisher && d.publisher !== d.developer && (
+                    <span> • Published by <span style={{ color: 'var(--on-surface-variant)' }}>{d.publisher}</span></span>
+                  )}
+                  {d.release_date && (
+                    <span> • {d.release_date}</span>
+                  )}
+                </p>
+              </div>
+
+              {/* Pane Scrollable Content */}
+              <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', flex: 1 }}>
+                {/* 1. Commercial Performance & Reception Strip */}
+                <div style={{ background: '#101726', padding: '1.15rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(51, 65, 85, 0.5)' }}>
+                  <h4 style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--outline)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <BarChart2 size={14} style={{ color: 'var(--primary)' }} />
+                    <span>Game Overview</span>
+                  </h4>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+                    {/* Launch Price */}
+                    <div>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--outline)', display: 'block', marginBottom: '2px' }}>
+                        Base Retail Price
+                      </span>
+                      <span className="font-mono" style={{ fontSize: '1.15rem', fontWeight: 800, color: d.price === 0 ? 'var(--status-positive-bright)' : '#fff' }}>
+                        {d.price === 0 ? 'FREE TO PLAY' : `$${parseFloat(d.price).toFixed(2)} USD`}
+                      </span>
+                    </div>
+
+                    {/* Community Rating Tier */}
+                    <div>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--outline)', display: 'block', marginBottom: '4px' }}>
+                        Steam Community Tier
+                      </span>
+                      <span className={`badge-pill ${getRatingBadgeClass(d.rating_text)}`} style={{ padding: '3px 8px', fontSize: '0.75rem' }}>
+                        {d.rating_text}
+                      </span>
+                    </div>
+
+                    {/* Approval Rate */}
+                    <div>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--outline)', display: 'block', marginBottom: '2px' }}>
+                        Approval Rate
+                      </span>
+                      <span className="font-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--primary)' }}>
+                        {(d.approval_rate * 100).toFixed(1)}%
+                      </span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--outline)', display: 'block' }}>
+                        ({d.total_reviews.toLocaleString()} total reviews)
+                      </span>
+                    </div>
+
+                    {/* Platform Support */}
+                    <div>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--outline)', display: 'block', marginBottom: '4px' }}>
+                        Operating Systems
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', color: '#fff' }}>
+                        {plats.windows && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', background: '#1e293b', padding: '3px 7px', borderRadius: '3px', color: '#38bdf8' }}>
+                            <Monitor size={12} /> Win
+                          </span>
+                        )}
+                        {plats.mac && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', background: '#1e293b', padding: '3px 7px', borderRadius: '3px', color: '#e2e8f0' }}>
+                            <Apple size={12} /> Mac
+                          </span>
+                        )}
+                        {plats.linux && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', background: '#1e293b', padding: '3px 7px', borderRadius: '3px', color: '#fbbf24' }}>
+                            <Terminal size={12} /> Linux
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Reviews Ratio Visual Bar */}
+                  {d.positive_ratings !== undefined && (
+                    <div style={{ marginTop: '1rem', borderTop: '1px solid rgba(51, 65, 85, 0.4)', paddingTop: '0.85rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--outline)', marginBottom: '5px' }}>
+                        <span style={{ color: 'var(--status-positive-bright)' }}>
+                          Positive: {d.positive_ratings ? d.positive_ratings.toLocaleString() : 'N/A'}
+                        </span>
+                        <span style={{ color: '#fb7185' }}>
+                          Negative: {d.negative_ratings !== undefined ? d.negative_ratings.toLocaleString() : (d.total_reviews - d.positive_ratings).toLocaleString()}
+                        </span>
+                      </div>
+                      <div style={{ height: '6px', background: '#f43f5e', borderRadius: '3px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${(d.approval_rate || 0) * 100}%`,
+                            background: '#10b981'
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Qualitative Narrative Signals */}
+                <div style={{ background: '#101726', padding: '1.15rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(51, 65, 85, 0.5)' }}>
+                  <h4 style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--outline)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Sliders size={14} style={{ color: 'var(--primary)' }} />
+                    <span>Description Sentiment</span>
+                  </h4>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                    {/* Hype Score */}
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                        <span style={{ fontWeight: 600, color: '#fff' }}>Hype Score (Viral & Community Excitement)</span>
+                        <span className="font-mono" style={{ color: '#38bdf8', fontWeight: 700 }}>
+                          {d.hype_score.toFixed(1)} / 10.0
+                        </span>
+                      </div>
+                      <div style={{ height: '7px', background: '#1e293b', border: '1px solid #334155', borderRadius: '3px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${(d.hype_score / 10) * 100}%`,
+                            background: 'linear-gradient(90deg, #38bdf8 0%, #66c0f4 100%)',
+                            boxShadow: '0 0 6px rgba(102, 192, 244, 0.4)'
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Story Score */}
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                        <span style={{ fontWeight: 600, color: '#fff' }}>Story Score (Narrative Depth & Lore)</span>
+                        <span className="font-mono" style={{ color: '#c084fc', fontWeight: 700 }}>
+                          {d.story_score.toFixed(1)} / 10.0
+                        </span>
+                      </div>
+                      <div style={{ height: '7px', background: '#1e293b', border: '1px solid #334155', borderRadius: '3px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${(d.story_score / 10) * 100}%`,
+                            background: 'linear-gradient(90deg, #9333ea 0%, #c084fc 100%)',
+                            boxShadow: '0 0 6px rgba(192, 132, 252, 0.4)'
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Nostalgia Score */}
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                        <span style={{ fontWeight: 600, color: '#fff' }}>Nostalgia Score (Retro & Classic Heritage)</span>
+                        <span className="font-mono" style={{ color: '#fbbf24', fontWeight: 700 }}>
+                          {d.nostalgia_score.toFixed(1)} / 10.0
+                        </span>
+                      </div>
+                      <div style={{ height: '7px', background: '#1e293b', border: '1px solid #334155', borderRadius: '3px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${(d.nostalgia_score / 10) * 100}%`,
+                            background: 'linear-gradient(90deg, #d97706 0%, #fbbf24 100%)',
+                            boxShadow: '0 0 6px rgba(251, 191, 36, 0.4)'
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Taxonomy & Classifications */}
+                <div style={{ background: '#101726', padding: '1.15rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(51, 65, 85, 0.5)' }}>
+                  <h4 style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--outline)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Tag size={14} style={{ color: 'var(--primary)' }} />
+                    <span>Features</span>
+                  </h4>
+
+                  {/* Genres */}
+                  <div style={{ marginBottom: '1rem' }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--outline)', display: 'block', marginBottom: '6px' }}>
+                      Primary & Sub-Genres:
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      <span className="tag-chip active" style={{ padding: '3px 8px', fontSize: '0.75rem', fontWeight: 700 }}>
+                        {d.primary_genre} (PRIMARY)
+                      </span>
+                      {genres.filter(g => g.toLowerCase() !== d.primary_genre.toLowerCase()).map(g => (
+                        <span key={g} className="tag-chip" style={{ padding: '3px 8px', fontSize: '0.75rem' }}>
+                          {g}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Categories / Features */}
+                  {categories.length > 0 && (
+                    <div style={{ marginBottom: '1rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--outline)', display: 'block', marginBottom: '6px' }}>
+                        Steam Supported Features ({categories.length}):
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                        {categories.map(c => (
+                          <span key={c} style={{ background: '#1e293b', color: '#c7d5e0', padding: '3px 8px', borderRadius: '3px', fontSize: '0.72rem', border: '1px solid #334155' }}>
+                            {c}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tags */}
+                  {tags.length > 0 && (
+                    <div>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--outline)', display: 'block', marginBottom: '6px' }}>
+                        Community SteamSpy Tags ({tags.length}):
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {tags.map(t => (
+                          <span key={t} style={{ background: 'rgba(102, 192, 244, 0.1)', color: 'var(--primary)', padding: '2px 7px', borderRadius: '3px', fontSize: '0.7rem', border: '1px solid rgba(102, 192, 244, 0.25)' }}>
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Full Steam Store Pitch / Clean Description */}
+                <div style={{ background: '#101726', padding: '1.15rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(51, 65, 85, 0.5)' }}>
+                  <h4 style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--outline)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <BookOpen size={14} style={{ color: 'var(--primary)' }} />
+                    <span>Game Description</span>
+                  </h4>
+                  <div style={{ fontSize: '0.85rem', color: '#e2e8f0', lineHeight: 1.6, maxHeight: '240px', overflowY: 'auto', paddingRight: '8px' }}>
+                    {descriptionText}
+                  </div>
+                </div>
+              </div>
+
+              {/* Pane Sticky Footer Actions */}
+              <div
+                style={{
+                  padding: '1.25rem 1.5rem',
+                  borderTop: '1px solid rgba(51, 65, 85, 0.5)',
+                  background: 'linear-gradient(180deg, #101726 0%, #0b1326 100%)',
+                  position: 'sticky',
+                  bottom: 0,
+                  display: 'flex',
+                  gap: '10px',
+                  alignItems: 'center'
+                }}
+              >
+                {onSelectGameForStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectGameForStudio(d);
+                      setSelectedGameForDetails(null);
+                    }}
+                    className="btn-primary"
+                    style={{ flex: 1, padding: '10px 18px', fontSize: '0.875rem', justifyContent: 'center' }}
+                  >
+                    <span>Load into Developer Studio</span>
+                    <ArrowRight size={15} />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedGameForDetails(null)}
+                  className="btn-secondary"
+                  style={{ padding: '10px 18px', fontSize: '0.875rem' }}
+                >
+                  Close
+                </button>
+              </div>
+            </aside>
+          </>
+        );
+      })()}
     </div>
   );
 }

@@ -85,11 +85,21 @@
       - **Enforced Constraint:** Activating Hit Analyzer automatically activates Game Description Analyzer. Deactivating Game Description Analyzer deactivates Hit Analyzer.
   - **Dedicated Landing Page ([frontend/src/components/LandingPage.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/LandingPage.jsx)):**
     - High-impact Overview tab showcasing platform intelligence, 4-metric telemetry strip (27,810 releases, 96.26% accuracy, 194 dimensions, <15ms latency), 3 architecture cards, and quick CTAs.
-  - **Elevated Dataset Explorer ([frontend/src/components/DatasetExplorer.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/DatasetExplorer.jsx)):**
-    - **Dataset Split Filtering & Stratification:** Added comprehensive split filtering (`all`, `train` [22,248 releases • 80%], `valid` [2,781 releases • 10%], `test` [2,781 releases • 10%]) with color-coded segmented tabs and dropdown controls.
-    - **Split Badges on Game Cards:** Each game card displays a color-coded split badge (`TRAINING` in sky blue, `VALIDATION` in purple, `TESTING` in amber) next to its AppID.
-    - **Full-Dataset Server-Side Filtering & Sorting:** Moved price bracket filtering and sorting logic entirely to the FastAPI backend (`GET /games?split=...&price_bracket=...&sort_by=...`), eliminating client-side 12-item truncation issues so all 27,810 releases are accessible across all pages and filter permutations.
-    - Grouped segmented controls for Split and Target Hit/Flop (`All Releases / Hits / Flops`) alongside search and detailed dropdowns.
+  - **Elevated Dataset Explorer & Game Inspection Pane ([frontend/src/components/DatasetExplorer.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/components/DatasetExplorer.jsx)):**
+    - **Streamlined Filter Grid:** Removed duplicate `Dataset Partition` dropdown from filter controls, keeping split controls unified strictly in the top segmented buttons (`All Splits`, `Training`, `Validation`, `Testing`).
+    - **Clean Game Cards:** Removed cluttering `TRAINING` / `VALIDATION` / `TESTING` split badges from each individual game card.
+    - **Interactive Slide-Over Game Inspection Pane:**
+      - Made game cards clickable with active cyan outline glow and an explicit "View Details" trigger.
+      - Fixed slide-over drawer with dark blur backdrop (`rgba(11, 19, 38, 0.75)`, `backdrop-filter: blur(8px)`).
+      - Header with AppID, status badge (`COMMERCIAL HIT` vs `UNDERPERFORMER`), game title, developer, publisher, release date, and `X` close button.
+      - Commercial Telemetry & Reception: retail price ($ USD or Free), rating tier badge, approval rate %, total review count, positive vs negative review counts, and proportional ratio bar.
+      - Target OS platform badges with icons (Windows, macOS, Linux).
+      - Narrative Sentiment Momentum score bars (Hype, Story Depth, Nostalgia).
+      - Taxonomy & Features: Primary Genre, sub-genres chips, Steam supported features/categories chips, SteamSpy tags chips.
+      - Full store pitch & narrative lore scrollable description box.
+      - Sticky action footer: "Load into Developer Studio" primary CTA (loads game into private studio) and "Close" button.
+      - Keyboard accessibility (`Escape` key closes the pane).
+    - **Full-Dataset Server-Side Filtering & Sorting:** Backend API `GET /games` handles price brackets, splits, and sorting across all 27,810 records. Expanded `columns_to_return` to deliver `categories`, `steamspy_tags`, `release_date`, `negative_ratings`, and `clean_description` to support rich inspection.
     - High-contrast Narrative Signals progress bars with distinct unfilled dark slate tracks (`#1e293b`) and bright gradient fills.
   - **Minimal Status & SaaS Footer ([frontend/src/App.jsx](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/frontend/src/App.jsx)):**
     - Engine status indicator streamlined to minimal "Online" / "Offline".
@@ -109,8 +119,10 @@ React Frontend (Vite :5173 - GameMetrics Design System)
    ├──► [LoginPage.jsx] ────── Any Username/Password + Google/Steam/GitHub Connectors
    │
    ├──► [DatasetExplorer.jsx] ─ Grouped Filters (Hits/Flops/Genre/Price/Sort) ──► GET /games (:8000)
-   │         ▲                  High-Contrast Narrative Signal Bars
-   │         └── Click "Load into Developer Studio" ──► Creates Private Game in SQLite
+   │         │                  High-Contrast Narrative Signal Bars
+   │         ├──► [Game Inspection Slide-Over Pane] (Telemetry, Ratio Bars, Tags, Features, Lore)
+   │         │         │
+   │         └─────────┴──► Click "Load into Developer Studio" ──► Creates Private Game in SQLite
    │
    ├──► [PrivateProjectsCollection.jsx] (Collection Grid of Saved Games)
    │         │

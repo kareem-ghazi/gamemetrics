@@ -882,9 +882,10 @@ def list_dataset_games(
 
     columns_to_return = [
         "appid", "name", "developer", "publisher", "primary_genre", "genres",
-        "price", "rating_text", "approval_rate", "positive_ratings", "total_reviews",
-        "is_hit", "hype_score", "story_score", "nostalgia_score", "short_description",
-        "split", "platforms"
+        "categories", "steamspy_tags", "release_date",
+        "price", "rating_text", "approval_rate", "positive_ratings", "negative_ratings",
+        "total_reviews", "is_hit", "hype_score", "story_score", "nostalgia_score",
+        "short_description", "clean_description", "split", "platforms"
     ]
     existing_cols = [c for c in columns_to_return if c in page_items.columns]
     records = page_items[existing_cols].to_dict(orient="records")
