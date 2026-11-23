@@ -114,6 +114,9 @@
       - Injects a realistic 650ms asynchronous processing latency to exercise UI spinner states.
     - **Browser Persistence:** Client-side private project management (CRUD) stored in browser `localStorage`.
     - **Independent Build & Execution:** Built production bundle (`npm --prefix frontend-static run build`) producing `frontend-static/dist/` in 5.98s.
+  - **Branding, Dynamic Titles & Custom Favicons:**
+    - Replaced the external Steam logo favicon with the custom GameMetrics gamepad squircle icon (`favicon.svg`, `favicon.png`, `favicon.ico`) in both `frontend/public/` and `frontend-static/public/`.
+    - Added dynamic `document.title` synchronization: defaults to clean `GameMetrics` on the landing page, and dynamically updates to context-aware titles (`Developer Studio | GameMetrics`, `Games Database | GameMetrics`, `Login | GameMetrics`) when switching pages.
   - **Verified Production Build:** `npm run build` transformed 1,507 modules in 4.39s with zero errors.
 
 ## 2. Dependencies & Runtime

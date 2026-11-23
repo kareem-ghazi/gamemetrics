@@ -59,6 +59,27 @@ export default function App() {
   const [editingGame, setEditingGame] = useState(null);
   const [importedGame, setImportedGame] = useState(null);
 
+  // Dynamic page title based on active tab and studio mode
+  useEffect(() => {
+    if (activeTab === 'overview') {
+      document.title = 'GameMetrics';
+    } else if (activeTab === 'studio') {
+      if (studioMode === 'create') {
+        document.title = 'Create Game Project | GameMetrics';
+      } else if (studioMode === 'edit') {
+        document.title = 'Edit Game Project | GameMetrics';
+      } else {
+        document.title = 'Developer Studio | GameMetrics';
+      }
+    } else if (activeTab === 'explorer') {
+      document.title = 'Games Database | GameMetrics';
+    } else if (activeTab === 'login') {
+      document.title = 'Login | GameMetrics';
+    } else {
+      document.title = 'GameMetrics';
+    }
+  }, [activeTab, studioMode]);
+
   // User Auth State
   const [user, setUser] = useState(null);
 
