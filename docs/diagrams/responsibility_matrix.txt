@@ -1,0 +1,15 @@
+@startsalt
+{
+  <b>GameMetrics — Responsibility Matrix (RACI)</b>
+  {#
+    <b>Phase</b> | <b>Kareem (Lead / Backend)</b> | <b>Fares (Frontend)</b> | <b>Amr (AI / Data)</b>
+    System Analysis & Design | <b>A / R</b> | C | C
+    Data & AI Models | C | I | <b>A / R</b>
+    Backend & Database | <b>A / R</b> | C | I
+    Frontend & UI | A | <b>R</b> | I
+    Testing | <b>A / R</b> | <b>R</b> | <b>R</b>
+    Deployment & Launch | <b>A / R</b> | <b>R</b> | <b>R</b>
+  }
+  <b>R</b> = Responsible | <b>A</b> = Accountable | <b>C</b> = Consulted | <b>I</b> = Informed
+}
+@endsalt

@@ -1,0 +1,89 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+class User {
+    - int userid
+    - str firstname
+    - str lastname
+    - str email
+    - int age
+    - bool has Subscription
+    - int apiCredits
+    + signUp() : bool
+    + logIn() : str
+    + searchBookmarkedGames() : List<ReleasedGame>
+    + addPrivateGame() : Game
+    + addBookmark() : bool
+    + removeBookmark() : bool
+    + isPaid() : bool
+}
+
+class Game {
+    - int gameid
+    - str name
+    - float price
+    - str platforms
+    - str genres
+    - bool englishSupport
+    - str description
+    - datetime dateAdded
+    - int gameOwner
+    + updateMetadata() : void
+    + getMetadata() : dict
+}
+
+class ReleasedGame {
+    - int rgameid
+    - str name
+    - float price
+    - List<str> platforms
+    - List<str> genres
+    - float approvalRate
+    - int positiveReviewsCount
+    - int negativeReviewsCount
+    - str description
+    - datetime datePublished
+    - int gamedevid
+    - int gamepubid
+    + getMetadata() : dict
+    + calculateApprovalRate() : float
+}
+
+class GameDeveloper {
+    - int gamedevid
+    - str name
+    - str location
+    - List<ReleasedGame> gamesDeveloped
+    - int gamesDevelopedCount
+    + getDevelopedGames() : List<ReleasedGame>
+}
+
+class GamePublisher {
+    - int gamepubid
+    - str name
+    - str location
+    - List<ReleasedGame> gamesPublished
+    - int gamesPublishedCount
+    + getPublishedGames() : List<ReleasedGame>
+}
+
+class DescriptionAnalyzer {
+    - str modelName
+    - str modelVersion
+    + analyzeDescription() : dict
+}
+
+class HitPredictor {
+    - str modelName
+    - str modelVersion
+    + mergeFeatures() : dict
+    + predictHitOrFlop() : bool
+    + recommendSimilar() : List<ReleasedGame>
+}
+
+User "1" --> "0..*" Game : owns
+User "0..*" --> "0..*" ReleasedGame : bookmarks
+GameDeveloper "1" --> "0..*" ReleasedGame : develops
+GamePublisher "1" --> "0..*" ReleasedGame : publishes
+
+@enduml
