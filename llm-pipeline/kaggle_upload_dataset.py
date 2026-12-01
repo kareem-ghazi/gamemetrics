@@ -81,7 +81,7 @@ def upload_dataset_to_kaggle(
     data_dir: str = "cleaned_data",
     slug: str = "steam-hit-predictor-cleaned-data",
     title: str = "Steam Hit Predictor Cleaned Data",
-    version_notes: str = "Cleaned Steam dataset splits for QLoRA training",
+    version_notes: str = "Cleaned Steam dataset splits for LoRA training",
     is_public: bool = False
 ) -> dict:
     """
@@ -205,9 +205,10 @@ def upload_dataset_to_kaggle(
     print(f" In-Kernel Path:      {result['kaggle_input_path']}")
     print("------------------------------------------------------------------")
     print(" To use this dataset on Kaggle:")
-    print(f"   python llm-pipeline/qlora_training.py --data-dir {result['kaggle_input_path']}")
+    print(f"   python llm-pipeline/lora_training.py --data-dir {result['kaggle_input_path']}")
     print(" Or use the dataset handle directly:")
-    print(f"   python llm-pipeline/qlora_training.py --data-dir {result['dataset_handle']}")
+    print(f"   python llm-pipeline/lora_training.py --data-dir {result['dataset_handle']}")
+    print(" Or attach this dataset inside llm-pipeline/steam_vibe_lora_kaggle.ipynb (GPU T4 x2).")
     print("=" * 70 + "\n")
 
     return result
@@ -238,7 +239,7 @@ def main():
     parser.add_argument(
         "--notes",
         type=str,
-        default="Cleaned Steam dataset splits for QLoRA training",
+        default="Cleaned Steam dataset splits for LoRA training",
         help="Version notes for the dataset upload"
     )
     parser.add_argument(

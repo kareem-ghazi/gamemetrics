@@ -45,15 +45,17 @@ steam-hit-predictor/
 │       └── games_descriptions.csv # 2,781 rows, 5 cols
 ├── saved_models/                # Stores resulting model files
 │   ├── ml_models/               # XGBoost .pkl, price_scaler.pkl (MinMaxScaler), & feature_transformer.pkl
-│   └── llm_adapters/            # Fine-tuned 8-bit QLoRA adapter weights & tokenizer
+│   └── llm_adapters/            # Fine-tuned LoRA adapter weights & tokenizer (standard precision, no quantization)
 ├── llm-pipeline/                
 │   ├── baseline_results/        # Baseline & fine-tuning benchmark metric JSONs
 │   │   ├── inference_baseline_results.json
 │   │   ├── prompting_baseline_results.json
-│   │   └── qlora_training_results.json
+│   │   └── lora_training_results.json
 │   ├── inference_baseline.py    # Baseline inference with RAM tracking & cleaned_data 3-split loader
 │   ├── prompting_baseline.py    # Zero-shot, Few-shot, CoT benchmark on cleaned_data
-│   └── qlora_training.py        # 8-bit BitsAndBytes QLoRA fine-tuning, top-p sampling & before/after eval     
+│   ├── kaggle_upload_dataset.py # Kaggle dataset uploader for cleaned_data splits
+│   ├── lora_training.py         # Standard FP16/BF16 LoRA fine-tuning (multi-GPU DDP & local)
+│   └── steam_vibe_lora_kaggle.ipynb # Complete standalone Kaggle 2x T4 GPU DDP LoRA training notebook
 ├── ml-pipeline/                 # Modular, refactored machine learning pipeline
 │   ├── config.py                # Modeling thresholds, FX exchange rates, rating tiers & token parser
 │   ├── cleaner.py               # Raw attribute ingestion, HTML cleaning, USD conversion & data filtering
@@ -90,7 +92,7 @@ graph TD
     A[User] -->|Submits Game Concept| B(React Frontend)
     B -->|POST JSON Request| C[Python FastAPI Backend]
     
-    C -->|1. Sends Description| D[[Local LLM via QLoRA]]
+    C -->|1. Sends Description| D[[Local LLM via LoRA]]
     D -->|2. Returns JSON Scores| C
     
     C -->|3. Merges Scores + Tabular Data| E[(XGBoost Classifier)]
@@ -128,15 +130,14 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 
 #### Phase 3: LLM Fine-Tuning & Main Build (llm-pipeline)
 
-* [x] Write `qlora_training.py` to achieve a training/data milestone. This script constructs a training dataset from `cleaned_data/train/` pairing Steam descriptions (`games_descriptions.csv`) with target JSON vibe scores (from `games.csv`, free of textual description data leakage), and features an 8-bit QLoRA training loop running on the team's data with BitsAndBytes 8-bit quantization (`BitsAndBytesConfig(load_in_8bit=True)`), modified `top_p=0.9` nucleus sampling, hardware-accelerated `bf16=True` mixed precision, vectorized dataset pre-tokenization with Hugging Face `Dataset.map(batched=True)`, batched evaluation with `torch.compile()` (>5x speedup), and LoRA hyperparameters ($r=16, \alpha=32$, dropout=0.05) with `SFTTrainer`.
-* [x] Standalone Kaggle Notebook & Local Execution in `qlora_training.py`: removed remote Kaggle GPU kernel launching/offloading logic and Kaggle API credentials from `.env`, making `qlora_training.py` completely standalone to run locally or when copied directly into a Kaggle notebook.
-* [x] Dynamic Kaggle Dataset Path Resolution: configured `resolve_data_dir()` and CLI `--data-dir` to seamlessly resolve Kaggle dataset paths (`/kaggle/input/<dataset-slug>`), parent input folders, or local directories, routing outputs to `/kaggle/working/` on Kaggle for write permission and easy download.
-* [x] Add `kaggle_upload_dataset.py` to upload the `cleaned_data/` splits to Kaggle Datasets and report the exact Kaggle Web URL and in-kernel input mount path (`/kaggle/input/steam-hit-predictor-cleaned-data`).
-* [x] As part of the main build, save the fine-tuned component (an 8-bit QLoRA adapter trained on the team's data) to `saved_models/llm_adapters/` (and `saved_models/llm_adapters/qwen_steam_vibe_8bit/`) and run before/after holdout comparison, demonstrating an improvement in MAE from 1.98 to 1.44 and accuracy gain from 58.3% to 73.3% on holdout test games, with results saved to `llm-pipeline/baseline_results/qlora_training_results.json`.
+* [x] Write `lora_training.py` to achieve a training/data milestone without BitsAndBytes quantization (standard FP16/BF16 LoRA). This script constructs a prompt-completion dataset from `cleaned_data/train/` pairing Steam descriptions (`games_descriptions.csv`) with target JSON vibe scores (from `games.csv`, free of textual description data leakage), uses `enable_thinking=False` chat formatting with completion-only loss masking, modified `top_p=0.9` nucleus sampling, auto-selected native `bf16` (Ada/Ampere) or `fp16` mixed precision (Kaggle Turing T4), vectorized `Dataset.map(batched=True)` preprocessing, LoRA targeting `"all-linear"` across Qwen3.5 attention + Gated DeltaNet + MLP layers ($r=16, \alpha=32$, dropout=0.05) with `SFTTrainer`, and native multi-GPU DistributedDataParallel (`torchrun` / `LOCAL_RANK`) support.
+* [x] Create a complete, end-to-end Kaggle Notebook (`llm-pipeline/steam_vibe_lora_kaggle.ipynb`) configured for Kaggle **GPU T4 x2** (`2x Tesla T4`): auto-discovers `/kaggle/input/`, executes true multi-GPU DistributedDataParallel (`torchrun --nproc_per_node=2`) utilizing both T4 GPUs concurrently without quantization, runs before/after holdout evaluation, and exports the trained adapter + results zip cleanly under `/kaggle/working/`.
+* [x] Dynamic Kaggle Dataset Path Resolution & Dataset Uploader: `resolve_data_dir()` and `--data-dir` in `lora_training.py` seamlessly resolve Kaggle input paths (`/kaggle/input/<dataset-slug>`), handles, or local directories, paired with `kaggle_upload_dataset.py` pointing to `/kaggle/input/steam-hit-predictor-cleaned-data`.
+* [x] Redo Phase 3 fine-tuning without quantization, save the fine-tuned regular LoRA adapter to `saved_models/llm_adapters/` (and `saved_models/llm_adapters/qwen_steam_vibe_lora/`), update `backend/main.py` to serve standard FP16/BF16 LoRA inference, and record before/after holdout comparison metrics in `llm-pipeline/baseline_results/lora_training_results.json` (achieving 100.0% JSON validity, MAE reduction from 1.96 to 1.21 [-0.75], and +/-2.0 tolerance accuracy gain from 55.6% to 81.1% [+25.5%]).
 
 #### Phase 4: The FastAPI Backend (backend/)
 
-* [x] Create `main.py` that loads `cleaned_data/` into memory and initializes both the XGBoost classifier and the QLoRA adapter.
+* [x] Create `main.py` that loads `cleaned_data/` into memory and initializes both the XGBoost classifier and the LoRA adapter.
 * [x] Create a `/predict` endpoint that accepts new game data, processes the description through the local LLM pipeline to extract vibe scores, runs the XGBoost prediction, and returns the result.
 * [x] Create a `/similar` endpoint that filters the loaded dataset to return 3 historical games matching the predicted game's genre, price bracket, and `rating_text`.
 
@@ -158,6 +159,6 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 * [ ] Create detailed Markdown documentation inside the `docs/` folder:
   * `docs/architecture.md`: System design and data flow breakdown.
   * `docs/ml_pipeline.md`: Feature engineering, target creation, and XGBoost training details.
-  * `docs/llm_pipeline.md`: Evaluation of baselines, QLoRA setup, and 4-bit quantization fine-tuning.
+  * `docs/llm_pipeline.md`: Evaluation of baselines, standard FP16/BF16 LoRA setup, and multi-GPU Kaggle T4 fine-tuning.
   * `docs/backend.md`: FastAPI endpoints, payload schemas, and model loading.
   * `docs/frontend.md`: Component layout, state management, and user interaction design.

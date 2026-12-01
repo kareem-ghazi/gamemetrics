@@ -36,14 +36,15 @@
   - Implemented `llm-pipeline/inference_baseline.py` using **Qwen3.5-0.8B** on GPU (`cuda:0`).
   - Implemented `llm-pipeline/prompting_baseline.py` (Zero-Shot, Few-Shot, Chain-of-Thought).
   - Created root [requirements.txt](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/requirements.txt) and root [Dockerfile](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/Dockerfile).
-- **Phase 3: Optimized 8-Bit QLoRA Fine-Tuning & Standalone Kaggle Notebook Execution ([llm-pipeline/qlora_training.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/llm-pipeline/qlora_training.py), [kaggle_upload_dataset.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/kaggle_upload_dataset.py)):**
-  - Fine-tuned `Qwen/Qwen3.5-0.8B` in 8-bit mode with LoRA ($r=16, \alpha=32$, dropout=0.05) and `bf16=True`.
-  - Vectorized dataset pre-formatting with `Dataset.map(batched=True)` and batched eval with `torch.compile()` (4.20s/game).
-  - Uploaded dataset to Kaggle: `https://www.kaggle.com/datasets/kareemghazi/steam-hit-predictor-cleaned-data`.
-  - Saved adapter weights to [saved_models/llm_adapters/qwen_steam_vibe_8bit/](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/saved_models/llm_adapters/qwen_steam_vibe_8bit/).
-  - Benchmark improvement: MAE reduced from 1.98 to **1.44**, accuracy raised from 58.3% to **73.3%**.
+- **Phase 3: Standard FP16/BF16 LoRA Fine-Tuning & Multi-GPU Kaggle Notebook ([llm-pipeline/lora_training.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/llm-pipeline/lora_training.py), [llm-pipeline/steam_vibe_lora_kaggle.ipynb](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/llm-pipeline/steam_vibe_lora_kaggle.ipynb), [llm-pipeline/kaggle_upload_dataset.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/llm-pipeline/kaggle_upload_dataset.py)):**
+  - Replaced 8-bit BitsAndBytes QLoRA with standard FP16/BF16 LoRA (`target_modules="all-linear"`, $r=16, \alpha=32$, dropout=0.05, no quantization) covering all Qwen3.5 attention, Gated DeltaNet, and MLP linear layers.
+  - Added non-thinking Qwen3.5 chat formatting (`enable_thinking=False`) with description truncation before prompt assembly (`<=1200` chars) and prompt-completion loss masking in `SFTTrainer`, plus multi-GPU PyTorch DistributedDataParallel (`torchrun` / `LOCAL_RANK`) support.
+  - Created standalone Kaggle notebook [llm-pipeline/steam_vibe_lora_kaggle.ipynb](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/llm-pipeline/steam_vibe_lora_kaggle.ipynb) configured for **Kaggle GPU T4 x2** (`2x Tesla T4`), running end-to-end with automatic `/kaggle/input/` discovery, `torchrun --nproc_per_node=2` dual-GPU FP16 DDP training, before/after evaluation, and `.zip` adapter export.
+  - Dataset uploaded to Kaggle: `https://www.kaggle.com/datasets/kareemghazi/steam-hit-predictor-cleaned-data`.
+  - Redid Phase 3 fine-tuning locally on RTX 4060 (`bf16=True`, `500` training games, `2` epochs, `3.09 GB` peak VRAM, final loss `0.3261`), saving adapter weights to [saved_models/llm_adapters/qwen_steam_vibe_lora/](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/saved_models/llm_adapters/qwen_steam_vibe_lora/) and [saved_models/llm_adapters/](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/saved_models/llm_adapters/), and recording metrics to [llm-pipeline/baseline_results/lora_training_results.json](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/llm-pipeline/baseline_results/lora_training_results.json).
+  - Benchmark improvement across 30 holdout test games (`top_p=0.9`, `temperature=0.7`): **100.0% JSON validity**, MAE reduced from **1.96 to 1.21** (**-0.75**), accuracy (+/-2.0 tolerance) gained from **55.6% to 81.1%** (**+25.5%**), and inference latency improved to **1.417s / game**.
 - **Phase 4: The FastAPI Backend & SQLite Private Game Database ([backend/main.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/backend/main.py), [backend/database.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/backend/database.py)):**
-  - Built production FastAPI server loading all 27,810 games in memory, XGBoost model, price scaler, and QLoRA LLM adapter.
+  - Built production FastAPI server loading all 27,810 games in memory, XGBoost model, price scaler, and standard FP16/BF16 LoRA LLM adapter (`qwen_steam_vibe_lora`, no BitsAndBytes quantization, `vibe_scores_source="lora_adapter"`).
   - **SQLite Database Integration ([backend/database.py](file:///c:/Users/kareemghazi/Desktop/steam-hit-predictor/backend/database.py)):**
     - Created SQLite database (`backend/steam_hit_predictor.db`) to store private studio projects and persist prediction history.
     - Added private game CRUD endpoints: `GET /api/private-games`, `POST /api/private-games`, `GET /api/private-games/{id}`, `PUT /api/private-games/{id}`, `DELETE /api/private-games/{id}`.
@@ -120,7 +121,7 @@
   - **Verified Production Build:** `npm run build` transformed 1,507 modules in 4.39s with zero errors.
 
 ## 2. Dependencies & Runtime
-- **Backend:** `sqlite3` (built-in), `fastapi` 0.165.0, `uvicorn` 0.54.0, `pydantic` 2.13.5, `httpx` 0.28.1, `pytest` 9.2.0, `torch` (CUDA 12.1+), `transformers` 5.18.0, `peft` 0.21.2, `bitsandbytes` 0.50.2, `xgboost` 2.1.4, `scikit-learn` 1.6.1, `pandas` 2.2.3, `numpy` 2.2.3.
+- **Backend & LLM:** `sqlite3` (built-in), `fastapi` 0.165.0, `uvicorn` 0.54.0, `pydantic` 2.13.5, `httpx` 0.28.1, `pytest` 9.2.0, `torch` 2.14.1+cu130, `transformers` 5.18.0, `peft` 0.21.2, `trl` 1.17.1, `accelerate` 1.15.0, `xgboost` 2.1.4, `scikit-learn` 1.6.1, `pandas` 2.2.3, `numpy` 2.2.3.
 - **Frontend:** Node.js v24.11.0, npm 11.6.4, `react` ^18.3.1, `react-dom` ^18.3.1, `lucide-react` ^1.16.0, `vite` ^5.4.21.
 
 ## 3. Current Data Flow

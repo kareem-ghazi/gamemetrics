@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Steam Hit Predictor - Phase 4: FastAPI Backend Server
-Orchestrates hybrid inference combining fine-tuned 8-bit QLoRA LLM vibe scoring
+Orchestrates hybrid inference combining fine-tuned LoRA LLM vibe scoring
 and an XGBoost classifier, backed by the 27,810 cleaned Steam games dataset.
 """
 
@@ -67,7 +67,7 @@ state = AppState()
 # Helper: Vibe Score Prompt & Parser
 # ---------------------------------------------------------------------------
 def build_vibe_prompt(game_name: str, genres: str, description: str) -> str:
-    """Builds chat-formatted prompt for Qwen3.5-0.8B QLoRA adapter."""
+    """Builds non-thinking Qwen3.5 chat-formatted prompt matching LoRA fine-tuning."""
     system_inst = (
         "You are an expert video game industry analyst. Your task is to evaluate a game's concept "
         "and description, then output three vibe scores on a scale from 1.0 to 10.0:\n"
@@ -81,12 +81,26 @@ def build_vibe_prompt(game_name: str, genres: str, description: str) -> str:
     user_content = (
         f"Game: {game_name}\n"
         f"Genres: {genres}\n"
-        f"Description:\n{description.strip()}"
+        f"Description:\n{description.strip()[:1200]}"
     )
+    if state.llm_tokenizer is not None and hasattr(state.llm_tokenizer, "apply_chat_template"):
+        messages = [
+            {"role": "system", "content": system_inst},
+            {"role": "user", "content": user_content},
+        ]
+        try:
+            return state.llm_tokenizer.apply_chat_template(
+                messages,
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=False,
+            )
+        except TypeError:
+            pass
     return (
         f"<|im_start|>system\n{system_inst}<|im_end|>\n"
         f"<|im_start|>user\n{user_content}<|im_end|>\n"
-        f"<|im_start|>assistant\n"
+        f"<|im_start|>assistant\n<think>\n\n</think>\n\n"
     )
 
 
@@ -146,7 +160,7 @@ def calculate_fallback_vibe_scores(genres: str, description: str) -> Dict[str, f
 
 
 def extract_vibe_scores(game_name: str, genres: str, description: str) -> Tuple[Dict[str, float], str]:
-    """Generates vibe scores using the fine-tuned QLoRA adapter or falls back safely."""
+    """Generates vibe scores using the fine-tuned LoRA adapter or falls back safely."""
     if state.llm_status == "ready" and state.llm_model is not None and state.llm_tokenizer is not None:
         try:
             prompt = build_vibe_prompt(game_name, genres, description)
@@ -171,7 +185,7 @@ def extract_vibe_scores(game_name: str, genres: str, description: str) -> Tuple[
             gen_text = state.llm_tokenizer.decode(gen_tokens, skip_special_tokens=True).strip()
             parsed = parse_vibe_json(gen_text)
             if parsed is not None:
-                return parsed, "qlora_adapter"
+                return parsed, "lora_adapter"
         except Exception as e:
             print(f"Notice: LLM generation error ({e}), utilizing heuristic fallback.")
 
@@ -264,15 +278,15 @@ def initialize_ml_models():
 
 
 def initialize_llm():
-    """Initializes Qwen3.5-0.8B tokenizer and 8-bit QLoRA adapter."""
+    """Initializes Qwen3.5-0.8B tokenizer and standard FP16/BF16 LoRA adapter (no quantization)."""
     adapter_candidates = [
-        os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "qwen_steam_vibe_8bit"),
+        os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "qwen_steam_vibe_lora"),
         os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters"),
     ]
     adapter_dir = next((c for c in adapter_candidates if os.path.exists(os.path.join(c, "adapter_config.json"))), None)
 
     if not adapter_dir:
-        print("Notice: QLoRA adapter weights not found; running with heuristic vibe scorer.")
+        print("Notice: LoRA adapter weights not found; running with heuristic vibe scorer.")
         state.llm_status = "fallback"
         return
 
@@ -280,10 +294,10 @@ def initialize_llm():
     state.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     try:
-        from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+        from transformers import AutoTokenizer, AutoModelForCausalLM
         from peft import PeftModel
 
-        print(f"Loading QLoRA tokenizer from '{adapter_dir}'...")
+        print(f"Loading LoRA tokenizer from '{adapter_dir}'...")
         state.llm_tokenizer = AutoTokenizer.from_pretrained(adapter_dir, token=hf_token)
         if state.llm_tokenizer.pad_token is None:
             state.llm_tokenizer.pad_token = state.llm_tokenizer.eos_token
@@ -293,33 +307,24 @@ def initialize_llm():
         print(f"Loading base LLM '{base_model_id}' on {state.device}...")
 
         if state.device == "cuda":
-            bnb_config = BitsAndBytesConfig(
-                load_in_8bit=True,
-                llm_int8_threshold=6.0,
-                llm_int8_has_fp16_weight=False
-            )
-            base_model = AutoModelForCausalLM.from_pretrained(
-                base_model_id,
-                quantization_config=bnb_config,
-                torch_dtype=torch.float16,
-                device_map="auto",
-                token=hf_token
-            )
+            cc_major = torch.cuda.get_device_capability(0)[0]
+            model_dtype = torch.bfloat16 if (cc_major >= 8 and torch.cuda.is_bf16_supported()) else torch.float16
         else:
-            base_model = AutoModelForCausalLM.from_pretrained(
-                base_model_id,
-                torch_dtype=torch.float32,
-                device_map=None,
-                token=hf_token
-            )
+            model_dtype = torch.float32
+
+        base_model = AutoModelForCausalLM.from_pretrained(
+            base_model_id,
+            dtype=model_dtype,
+            token=hf_token
+        ).to(state.device)
 
         print(f"Attaching fine-tuned LoRA adapter from '{adapter_dir}'...")
         state.llm_model = PeftModel.from_pretrained(base_model, adapter_dir)
         state.llm_model.eval()
         state.llm_status = "ready"
-        print("QLoRA 8-bit LLM vibe evaluator ready!")
+        print(f"LoRA LLM vibe evaluator ready ({model_dtype})!")
     except Exception as e:
-        print(f"Warning: Could not initialize QLoRA model: {e}. Activating heuristic fallback.")
+        print(f"Warning: Could not initialize LoRA model: {e}. Activating heuristic fallback.")
         state.llm_status = "fallback"
 
 
@@ -342,7 +347,7 @@ async def lifespan(app: FastAPI):
     # 2. Load XGBoost Model & Transformer
     initialize_ml_models()
     
-    # 3. Initialize QLoRA LLM Pipeline
+    # 3. Initialize LoRA LLM Pipeline
     initialize_llm()
     
     print(f"Backend initialized successfully in {time.time() - start_t:.2f}s!")
@@ -356,7 +361,7 @@ async def lifespan(app: FastAPI):
 # ---------------------------------------------------------------------------
 app = FastAPI(
     title="Steam Hit Predictor API",
-    description="Hybrid AI prediction backend uniting QLoRA LLM vibe scoring and an XGBoost tabular classifier.",
+    description="Hybrid AI prediction backend uniting LoRA LLM vibe scoring and an XGBoost tabular classifier.",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -455,7 +460,7 @@ class PredictionResponse(BaseModel):
     confidence_score: float = Field(..., description="Prediction confidence [0.5, 1.0]")
     projected_rating_tier: str = Field(..., description="Projected Steam review rating tier")
     vibe_scores: VibeScores
-    vibe_scores_source: str = Field(..., description="'qlora_adapter' or 'heuristic_fallback'")
+    vibe_scores_source: str = Field(..., description="'lora_adapter' or 'heuristic_fallback'")
     features_used_count: int
     similar_games: List[SimilarGame]
     inference_duration_ms: float
@@ -702,7 +707,7 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
 @app.post("/predict", response_model=PredictionResponse, tags=["Inference"])
 def predict_game_hit(req: GamePredictionRequest):
     """
-    Accepts game concept data, extracts vibe scores via QLoRA LLM adapter,
+    Accepts game concept data, extracts vibe scores via LoRA LLM adapter,
     transforms tabular attributes into 194 model features, predicts Hit/Flop with XGBoost,
     and returns 3 similar historical games.
     """
