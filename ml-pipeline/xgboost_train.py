@@ -298,6 +298,7 @@ def train_xgboost(
                 l2_leaf_reg=6.0,
                 random_seed=seed + fold,
                 verbose=0,
+                allow_writing_files=False,
                 early_stopping_rounds=60,
             )
             cb.fit(X_tr_cb.iloc[f_tr], y_train[f_tr], cat_features=cat_cols, eval_set=(X_tr_cb.iloc[f_val], y_train[f_val]))

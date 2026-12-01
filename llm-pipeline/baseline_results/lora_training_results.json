@@ -17,8 +17,8 @@
   "training_epochs": 1,
   "training_samples": 500,
   "evaluation_samples": 30,
-  "final_train_loss": 0.3821,
-  "training_duration_sec": 308.47,
+  "final_train_loss": 0.3829,
+  "training_duration_sec": 271.77,
   "adapter_save_path": "C:\\Users\\kareemghazi\\Desktop\\steam-hit-predictor\\saved_models\\llm_adapters\\qwen_steam_vibe_lora",
   "before_finetuning": {
     "label": "Before Fine-Tuning (Base Model)",
@@ -27,7 +27,7 @@
     "validity_rate_pct": 100.0,
     "mae": 1.65,
     "accuracy_within_tolerance_pct": 71.11,
-    "avg_latency_sec": 0.918,
+    "avg_latency_sec": 0.791,
     "predictions": [
       {
         "appid": 1139890,
@@ -111,9 +111,9 @@
     "total_samples": 30,
     "valid_count": 30,
     "validity_rate_pct": 100.0,
-    "mae": 0.84,
-    "accuracy_within_tolerance_pct": 93.33,
-    "avg_latency_sec": 1.091,
+    "mae": 0.75,
+    "accuracy_within_tolerance_pct": 95.56,
+    "avg_latency_sec": 1.117,
     "predictions": [
       {
         "appid": 1139890,
@@ -157,7 +157,7 @@
         "predicted": {
           "hype_score": 6.1,
           "story_score": 6.5,
-          "nostalgia_score": 5.0
+          "nostalgia_score": 3.9
         }
       },
       {
@@ -171,7 +171,7 @@
         },
         "predicted": {
           "hype_score": 6.1,
-          "story_score": 7.0,
+          "story_score": 6.0,
           "nostalgia_score": 4.9
         }
       },
@@ -193,8 +193,8 @@
     ]
   },
   "improvement": {
-    "mae_reduction": 0.81,
-    "accuracy_gain_pct": 22.22,
+    "mae_reduction": 0.9,
+    "accuracy_gain_pct": 24.45,
     "validity_gain_pct": 0.0
   }
 }

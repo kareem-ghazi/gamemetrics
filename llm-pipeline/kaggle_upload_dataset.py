@@ -208,7 +208,7 @@ def upload_dataset_to_kaggle(
     print(f"   python llm-pipeline/lora_training.py --data-dir {result['kaggle_input_path']}")
     print(" Or use the dataset handle directly:")
     print(f"   python llm-pipeline/lora_training.py --data-dir {result['dataset_handle']}")
-    print(" Or attach this dataset inside llm-pipeline/steam_vibe_lora_kaggle.ipynb (GPU T4 x2).")
+    print(" Or attach this dataset inside llm-pipeline/gamemetrics_lora_kaggle.ipynb (GPU T4 x2).")
     print("=" * 70 + "\n")
 
     return result
