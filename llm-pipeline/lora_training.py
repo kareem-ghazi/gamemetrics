@@ -754,6 +754,8 @@ def main():
     parser.add_argument("--eval-batch-size", type=int, default=8, help="Evaluation batch size (default: 8)")
     parser.add_argument("--lora-r", type=int, default=16, help="LoRA rank (default: 16)")
     parser.add_argument("--lora-alpha", type=int, default=32, help="LoRA alpha (default: 32)")
+    parser.add_argument("--top-p", type=float, default=0.9, help="Nucleus sampling top-p (default: 0.9)")
+    parser.add_argument("--temperature", type=float, default=0.7, help="Sampling temperature (0.0 for greedy; default: 0.7)")
 
     args = parser.parse_args()
 
@@ -769,6 +771,8 @@ def main():
         eval_batch_size=args.eval_batch_size,
         lora_r=args.lora_r,
         lora_alpha=args.lora_alpha,
+        top_p=args.top_p,
+        temperature=args.temperature,
     )
 
 
