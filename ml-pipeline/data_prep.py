@@ -134,6 +134,11 @@ def build_prepared_games_dataframe(
     for col in tag_cols:
         cols_dict[col] = transformed_features_df[col].astype(int)
 
+    # 9b. Engineered pre-release & Out-of-Fold NLP/entity signals
+    for col in transformed_features_df.columns:
+        if col not in cols_dict:
+            cols_dict[col] = transformed_features_df[col]
+
     # 10. Review Telemetry (reviews as pure integers)
     for col in ["positive_ratings", "negative_ratings", "total_reviews"]:
         if col in raw_split_df.columns:
@@ -194,12 +199,10 @@ def split_and_save_data(
         pickle.dump(price_scaler, f)
     print(f"Saved price MinMaxScaler to: {scaler_save_path}")
 
-    # 3. Fit SteamFeatureTransformer strictly on train split
+    # 3. Fit SteamFeatureTransformer strictly on train split (5-fold OOF for train)
     print("Fitting SteamFeatureTransformer on train split in data_prep...")
     transformer = SteamFeatureTransformer()
-    transformer.fit(train_df)
-
-    X_train_feat = transformer.transform(train_df)
+    X_train_feat = transformer.fit_transform(train_df)
     X_val_feat = transformer.transform(valid_df)
     X_test_feat = transformer.transform(test_df)
 

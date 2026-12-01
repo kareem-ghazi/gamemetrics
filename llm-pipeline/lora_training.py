@@ -297,7 +297,7 @@ def prepare_hf_training_dataset(
         return {"prompt": prompts, "completion": completions}
 
     is_distributed, _, _, _ = get_dist_info()
-    num_procs = 1 if is_distributed else min(4, os.cpu_count() or 1)
+    num_procs = 1 if (is_distributed or os.name == "nt" or len(df) < 2000) else min(4, os.cpu_count() or 1)
     mapped_dataset = raw_dataset.map(
         _batch_format,
         batched=True,
@@ -365,14 +365,16 @@ def evaluate_model_on_dataset(
 
         batch_t0 = time.time()
         with torch.no_grad():
-            outputs = model.generate(
-                **batch_inputs,
-                max_new_tokens=64,
-                top_p=top_p,
-                temperature=temperature,
-                do_sample=True,
-                pad_token_id=tokenizer.pad_token_id,
-            )
+            use_sampling = temperature is not None and temperature > 0.0
+            gen_kwargs = {
+                "max_new_tokens": 64,
+                "do_sample": use_sampling,
+                "pad_token_id": tokenizer.pad_token_id,
+            }
+            if use_sampling:
+                gen_kwargs["top_p"] = top_p
+                gen_kwargs["temperature"] = temperature
+            outputs = model.generate(**batch_inputs, **gen_kwargs)
         batch_duration = time.time() - batch_t0
         per_sample_latency = batch_duration / len(batch)
 

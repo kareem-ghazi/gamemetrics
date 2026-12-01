@@ -35,16 +35,16 @@ steam-hit-predictor/
 │   └── crainbramp_steam_dataset_2025/ # Kaggle 2025 analytics (CSV-only package)
 ├── cleaned_data/                # Cleaned & stratified three-folder dataset architecture (strictly sorted by appid)
 │   ├── train/                   # 80% train split
-│   │   ├── games.csv            # 22,248 rows, 209 cols (194 model features, target is_hit at end)
+│   │   ├── games.csv            # 22,248 rows, 426 cols (411 model features, target is_hit at end)
 │   │   └── games_descriptions.csv # 22,248 rows, 5 cols (appid, short, about, detailed, clean_description)
 │   ├── valid/                   # 10% validation split
-│   │   ├── games.csv            # 2,781 rows, 209 cols (194 model features)
+│   │   ├── games.csv            # 2,781 rows, 426 cols (411 model features)
 │   │   └── games_descriptions.csv # 2,781 rows, 5 cols
 │   └── test/                    # 10% test split
-│       ├── games.csv            # 2,781 rows, 209 cols (194 model features)
+│       ├── games.csv            # 2,781 rows, 426 cols (411 model features)
 │       └── games_descriptions.csv # 2,781 rows, 5 cols
 ├── saved_models/                # Stores resulting model files
-│   ├── ml_models/               # XGBoost .pkl, price_scaler.pkl (MinMaxScaler), & feature_transformer.pkl
+│   ├── ml_models/               # Ensemble .pkl, price_scaler.pkl (MinMaxScaler), & feature_transformer.pkl
 │   └── llm_adapters/            # Fine-tuned LoRA adapter weights & tokenizer (standard precision, no quantization)
 ├── llm-pipeline/                
 │   ├── baseline_results/        # Baseline & fine-tuning benchmark metric JSONs
@@ -57,12 +57,13 @@ steam-hit-predictor/
 │   ├── lora_training.py         # Standard FP16/BF16 LoRA fine-tuning (multi-GPU DDP & local)
 │   └── steam_vibe_lora_kaggle.ipynb # Complete standalone Kaggle 2x T4 GPU DDP LoRA training notebook
 ├── ml-pipeline/                 # Modular, refactored machine learning pipeline
-│   ├── config.py                # Modeling thresholds, FX exchange rates, rating tiers & token parser
+│   ├── config.py                # Modeling thresholds (TOP_N_TAGS=250), FX rates, rating tiers & token parser
 │   ├── cleaner.py               # Raw attribute ingestion, HTML cleaning, USD conversion & data filtering
-│   ├── feature_transformer.py   # Multi-label binarization, native categoricals & noise pruning
+│   ├── feature_transformer.py   # Multi-label, 5-fold OOF Bayesian TE & multi-view TF-IDF/SVD transformer
 │   ├── data_prep.py             # Pipeline orchestrator (feature engineering, ordered DataFrame assembly, 80/10/10 split)
-│   ├── generate_vibe_scores.py  # Description-leakage-free heuristic vibe score engine
-│   └── xgboost_train.py         # Streamlined XGBoost training with feature exemption control & evaluation
+│   ├── generate_vibe_scores.py  # Leak-free pre-release vibe scorer (boundary regexes + pitch craft)
+│   ├── ensemble_model.py        # Multi-architecture FoldBagged & Stacking Meta-HGB classifier wrapper
+│   └── xgboost_train.py         # Multi-architecture benchmark, OOF ensemble selection & evaluation
 ├── backend/                     
 │   ├── main.py                  
 │   └── requirements.txt         
@@ -117,9 +118,9 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 * [x] Clean and prepare Steam descriptions (stripping HTML tags, unescaping HTML entities, normalizing text) and create `clean_description`.
 * [x] Engineer `approval_rate`: (Positive Ratings / Total Reviews), `rating_text` Steam tiers, and target label `is_hit` (1 if `approval_rate` >= 0.80 else 0). Retain leakage telemetry columns for safe measures.
 * [x] Unify price format to USD using `currency.csv` exchange rates and apply `MinMaxScaler` to price (`price_scaled` in [0, 1], saved to `saved_models/ml_models/price_scaler.pkl`). Remove ordinal encoding and preserve raw categorical columns.
-* [x] In `generate_vibe_scores.py`, calculate accurate heuristic vibe scores (`hype_score`, `story_score`, `nostalgia_score`) derived strictly from non-description metadata (genres, categories, tags, publisher prestige, owners, price, release vintage, and player community approval rating) without using description text to prevent data leakage in LLM fine-tuning, integrated into `data_prep.py`.
-* [x] Split and prepare the cleaned dataset into three stratified folders in `cleaned_data/`: `cleaned_data/train/`, `cleaned_data/valid/`, and `cleaned_data/test/`, strictly sorted by `appid` ascending with logically ordered columns and regular integer review ratings, each containing 2 files: `games.csv` (train: 22,248, valid: 2,781, test: 2,781; already prepared with 194 model features, zero all-zero columns, pruned noise/bracket artifacts, entity & multi-label counts removed, and target `is_hit` at end) and `games_descriptions.csv` (train: 22,248, valid: 2,781, test: 2,781; 5 cols: `appid`, `short_description`, `about_the_game`, `detailed_description`, `clean_description`).
-* [x] Train XGBoost Classifier directly consuming pre-prepared features from `cleaned_data/` with support for feature exemption control (`exempt_features` / `--exempt-features`), native categorical support `enable_categorical=True` for `developer`, `publisher`, `platforms`, and `primary_genre` (`owners` removed to prevent post-launch leakage), and early stopping on validation loss, achieving 96.26% holdout test accuracy and 96.70% F1-score on 194 model features.
+* [x] In `generate_vibe_scores.py`, eliminate post-launch target leakage (`approval_rate`, `owners`, `average_playtime`) and hidden LLM-unobservable noise (`release_year`, unprompted tags/publisher) and score `hype_score`, `story_score`, and `nostalgia_score` via word-boundary regexes and pitch-craft signals strictly from `(name, genres, clean_description)`, integrated into `data_prep.py`.
+* [x] Split and prepare the cleaned dataset into three stratified folders in `cleaned_data/`: `cleaned_data/train/`, `cleaned_data/valid/`, and `cleaned_data/test/`, strictly sorted by `appid` ascending with logically ordered columns and regular integer review ratings, each containing 2 files: `games.csv` (train: 22,248, valid: 2,781, test: 2,781; 426 cols with 411 leak-free Pure `GamePredictionRequest` model features including 5-fold OOF Bayesian TE, multi-view TF-IDF/SVD, `TOP_N_TAGS=250`, and target `is_hit` at end) and `games_descriptions.csv` (train: 22,248, valid: 2,781, test: 2,781; 5 cols: `appid`, `short_description`, `about_the_game`, `detailed_description`, `clean_description`).
+* [x] Train and benchmark 7 base architectures (`CatBoost`, `XGBoost Numeric`, `XGBoost Cat`, `HistGradientBoosting`, `ExtraTrees`, `RandomForest`, `MLP`) and 5 ensemble strategies in `ml-pipeline/xgboost_train.py` & `ml-pipeline/ensemble_model.py`, selecting `Stacking Meta-HGB (OOF)` (`0.7759` test ROC-AUC, `0.5605` test LogLoss, `70.44%` test accuracy @ `0.50` / `70.05%` @ tuned `0.487`) with `--exempt-features` support and fast `n_jobs=1` small-batch inference.
 
 #### Phase 2: LLM Baselines (llm-pipeline)
 
@@ -133,7 +134,7 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 * [x] Write `lora_training.py` to achieve a training/data milestone without BitsAndBytes quantization (standard FP16/BF16 LoRA). This script constructs a prompt-completion dataset from `cleaned_data/train/` pairing Steam descriptions (`games_descriptions.csv`) with target JSON vibe scores (from `games.csv`, free of textual description data leakage), uses `enable_thinking=False` chat formatting with completion-only loss masking, modified `top_p=0.9` nucleus sampling, auto-selected native `bf16` (Ada/Ampere) or `fp16` mixed precision (Kaggle Turing T4), vectorized `Dataset.map(batched=True)` preprocessing, LoRA targeting `"all-linear"` across Qwen3.5 attention + Gated DeltaNet + MLP layers ($r=16, \alpha=32$, dropout=0.05) with `SFTTrainer`, and native multi-GPU DistributedDataParallel (`torchrun` / `LOCAL_RANK`) support.
 * [x] Create a complete, end-to-end Kaggle Notebook (`llm-pipeline/steam_vibe_lora_kaggle.ipynb`) configured for Kaggle **GPU T4 x2** (`2x Tesla T4`): auto-discovers `/kaggle/input/`, executes true multi-GPU DistributedDataParallel (`torchrun --nproc_per_node=2`) utilizing both T4 GPUs concurrently without quantization, runs before/after holdout evaluation, and exports the trained adapter + results zip cleanly under `/kaggle/working/`.
 * [x] Dynamic Kaggle Dataset Path Resolution & Dataset Uploader: `resolve_data_dir()` and `--data-dir` in `lora_training.py` seamlessly resolve Kaggle input paths (`/kaggle/input/<dataset-slug>`), handles, or local directories, paired with `kaggle_upload_dataset.py` pointing to `/kaggle/input/steam-hit-predictor-cleaned-data`.
-* [x] Redo Phase 3 fine-tuning without quantization, save the fine-tuned regular LoRA adapter to `saved_models/llm_adapters/` (and `saved_models/llm_adapters/qwen_steam_vibe_lora/`), update `backend/main.py` to serve standard FP16/BF16 LoRA inference, and record before/after holdout comparison metrics in `llm-pipeline/baseline_results/lora_training_results.json` (achieving 100.0% JSON validity, MAE reduction from 1.96 to 1.21 [-0.75], and +/-2.0 tolerance accuracy gain from 55.6% to 81.1% [+25.5%]).
+* [x] Re-run Phase 3 fine-tuning for 1 epoch after redesigning `generate_vibe_scores.py`, saving the updated standard LoRA adapter to `saved_models/llm_adapters/` (and `saved_models/llm_adapters/qwen_steam_vibe_lora/`), wiring `backend/main.py` to `SteamHitEnsembleClassifier` + unified fallback vibe scoring, and recording metrics in `llm-pipeline/baseline_results/lora_training_results.json` (100.0% JSON validity, MAE reduced from 1.65 to 0.84 [-0.81], and +/-2.0 tolerance accuracy jumping from 71.1% to 93.3% [+22.2%] in 1 epoch vs 81.1% previously after 2 epochs).
 
 #### Phase 4: The FastAPI Backend (backend/)
 

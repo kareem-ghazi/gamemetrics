@@ -124,39 +124,14 @@ def parse_vibe_json(raw_text: str) -> Optional[Dict[str, float]]:
         return None
 
 
-def calculate_fallback_vibe_scores(genres: str, description: str) -> Dict[str, float]:
-    """Robust non-leakage heuristic vibe scores when LLM is in fallback mode."""
-    g_lower = genres.lower()
-    desc_lower = description.lower()
-
-    # Hype heuristic: multiplayer, competitive, action, sandbox buzz
-    hype = 5.0
-    if any(w in g_lower or w in desc_lower for w in ["multiplayer", "co-op", "mmo", "pvp", "battle"]):
-        hype += 1.8
-    if any(w in desc_lower for w in ["open world", "survival", "sandbox", "crafting"]):
-        hype += 1.2
-    if any(w in desc_lower for w in ["fast-paced", "intense", "tactical"]):
-        hype += 0.8
-
-    # Story heuristic: narrative, rpg, adventure, choices
-    story = 5.0
-    if any(w in g_lower or w in desc_lower for w in ["rpg", "adventure", "visual novel"]):
-        story += 1.8
-    if any(w in desc_lower for w in ["lore", "story", "narrative", "characters", "mystery", "emotional"]):
-        story += 1.4
-
-    # Nostalgia heuristic: retro, pixel, 8-bit, classic, arcade
-    nostalgia = 5.0
-    if any(w in g_lower or w in desc_lower for w in ["retro", "pixel", "arcade", "classic", "metroidvania"]):
-        nostalgia += 2.2
-    if any(w in desc_lower for w in ["90s", "8-bit", "16-bit", "nostalgic", "tribute", "homage"]):
-        nostalgia += 1.5
-
-    return {
-        "hype_score": round(max(1.0, min(10.0, hype)), 2),
-        "story_score": round(max(1.0, min(10.0, story)), 2),
-        "nostalgia_score": round(max(1.0, min(10.0, nostalgia)), 2)
-    }
+def calculate_fallback_vibe_scores(genres: str, description: str, game_name: str = "") -> Dict[str, float]:
+    """Delegates fallback vibe scoring to the unified leak-free generator in ml-pipeline."""
+    from generate_vibe_scores import calculate_game_vibe_scores
+    return calculate_game_vibe_scores({
+        "name": game_name,
+        "genres": genres,
+        "clean_description": description,
+    })
 
 
 def extract_vibe_scores(game_name: str, genres: str, description: str) -> Tuple[Dict[str, float], str]:
@@ -189,7 +164,7 @@ def extract_vibe_scores(game_name: str, genres: str, description: str) -> Tuple[
         except Exception as e:
             print(f"Notice: LLM generation error ({e}), utilizing heuristic fallback.")
 
-    return calculate_fallback_vibe_scores(genres, description), "heuristic_fallback"
+    return calculate_fallback_vibe_scores(genres, description, game_name=game_name), "heuristic_fallback"
 
 
 # ---------------------------------------------------------------------------
@@ -628,6 +603,7 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     # 3. Assemble single-sample DataFrame for transformer
     sample_dict = {
         "name": name,
+        "clean_description": description,
         "developer": developer,
         "publisher": publisher,
         "primary_genre": primary_genre,
@@ -645,14 +621,14 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     }
     sample_df = pd.DataFrame([sample_dict])
 
-    # 4. Transform features into the exact 194 training features
+    # 4. Transform features to match exact trained feature schema
     try:
         transformed_df = state.feature_transformer.transform(sample_df)
         X = transformed_df[state.training_features]
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Feature transformation error: {str(e)}")
 
-    # 5. Execute XGBoost Prediction
+    # 5. Execute Hit Classifier / Ensemble Prediction
     try:
         pred_val = int(state.xgb_model.predict(X)[0])
         proba_val = float(state.xgb_model.predict_proba(X)[0][1])
@@ -708,8 +684,8 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
 def predict_game_hit(req: GamePredictionRequest):
     """
     Accepts game concept data, extracts vibe scores via LoRA LLM adapter,
-    transforms tabular attributes into 194 model features, predicts Hit/Flop with XGBoost,
-    and returns 3 similar historical games.
+    transforms tabular and pitch features into the trained feature vector,
+    predicts Hit/Flop with the saved ML ensemble, and returns 3 similar historical games.
     """
     vibe_override = req.vibe_scores.model_dump() if req.vibe_scores else None
     return execute_game_prediction(req.model_dump(), vibe_scores_override=vibe_override)
