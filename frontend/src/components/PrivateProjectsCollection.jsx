@@ -13,7 +13,8 @@ export default function PrivateProjectsCollection({
   selectedGameId,
   onSelectGame,
   onPredictGame,
-  loadingPrediction,
+  analyzingGameIds = {},
+  predictionsByGameId = {},
   onAddNewGame,
   onEditGame,
   descriptionAnalyzerActive,
@@ -61,20 +62,18 @@ export default function PrivateProjectsCollection({
     fetchGames();
   }, [currentUser]);
 
-  // When prediction completes in parent, refresh list to pick up updated `latest_prediction`
+  // Sync fresh predictions completed in parent directly into local project cards
   useEffect(() => {
-    if (!loadingPrediction && selectedGameId) {
-      // Re-fetch to get fresh prediction stored in SQLite
-      fetch(`${API_BASE}/api/private-games?username=${encodeURIComponent(currentUser?.username || 'guest')}`)
-        .then((res) => res.json())
-        .then((data) => {
-          setGames(data);
-          const current = data.find((g) => g.id === selectedGameId);
-          if (current) onSelectGame(current);
-        })
-        .catch(() => { });
+    if (Object.keys(predictionsByGameId).length > 0) {
+      setGames((prev) =>
+        prev.map((g) =>
+          predictionsByGameId[g.id]
+            ? { ...g, latest_prediction: predictionsByGameId[g.id], status: 'analyzed' }
+            : g
+        )
+      );
     }
-  }, [loadingPrediction]);
+  }, [predictionsByGameId]);
 
   const handleDeleteGame = async (e, gameId, gameName) => {
     e.stopPropagation();
@@ -282,7 +281,8 @@ export default function PrivateProjectsCollection({
         >
           {filteredGames.map((g) => {
             const isSelected = selectedGameId === g.id;
-            const pred = g.latest_prediction;
+            const pred = predictionsByGameId[g.id] || g.latest_prediction;
+            const isGameAnalyzing = Boolean(analyzingGameIds[g.id]);
             const isHit = pred ? pred.is_hit === 1 : null;
             const hitProbPct = pred ? ((pred.confidence_score ?? pred.hit_probability) * 100).toFixed(0) : null;
             const vibe = pred?.vibe_scores;
@@ -444,7 +444,7 @@ export default function PrivateProjectsCollection({
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', borderTop: '1px solid rgba(51, 65, 85, 0.4)', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
                   <button
                     type="button"
-                    disabled={loadingPrediction}
+                    disabled={isGameAnalyzing}
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectGame(g);
@@ -453,12 +453,12 @@ export default function PrivateProjectsCollection({
                     className={isSelected ? 'btn-primary' : 'btn-secondary'}
                     style={{ flex: 1, height: '32px', padding: '0 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
-                    {loadingPrediction && isSelected ? (
+                    {isGameAnalyzing ? (
                       <RefreshCw size={13} className="animate-spin" />
                     ) : (
                       <Play size={13} />
                     )}
-                    <span>{isSelected && loadingPrediction ? 'Forecasting...' : 'Predict'}</span>
+                    <span>{isGameAnalyzing ? 'Forecasting...' : 'Predict'}</span>
                   </button>
 
                   <button

@@ -1004,7 +1004,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                     className="btn-primary"
                     style={{ flex: 1, padding: '10px 18px', fontSize: '0.875rem', justifyContent: 'center' }}
                   >
-                    <span>Load into Developer Studio</span>
+                    <span>Save to Developer Studio</span>
                     <ArrowRight size={15} />
                   </button>
                 )}

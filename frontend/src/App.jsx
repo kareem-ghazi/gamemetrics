@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Gamepad2, Database, Sparkles, Activity, ShieldCheck, AlertCircle,
-  Home, Compass, Layers, Github, LogIn, LogOut, User
+  Home, Compass, Layers, Github, LogIn, LogOut, User, CheckCircle2, X
 } from 'lucide-react';
 import LandingPage from './components/LandingPage';
 import PrivateProjectsCollection from './components/PrivateProjectsCollection';
@@ -12,6 +12,35 @@ import DatasetExplorer from './components/DatasetExplorer';
 import LoginPage from './components/LoginPage';
 
 const API_BASE = 'http://127.0.0.1:8000';
+
+const ROUTES = {
+  overview: '/',
+  studio: '/studio',
+  studioCreate: '/studio/new',
+  explorer: '/database',
+  login: '/login'
+};
+
+function parseRoute(pathname) {
+  const path = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (path === '/studio/new') {
+    return { tab: 'studio', mode: 'create', editId: null };
+  }
+  const editMatch = path.match(/^\/studio\/edit\/(\d+)$/);
+  if (editMatch) {
+    return { tab: 'studio', mode: 'edit', editId: Number(editMatch[1]) };
+  }
+  if (path === '/studio') {
+    return { tab: 'studio', mode: 'collection', editId: null };
+  }
+  if (path === '/database' || path === '/explorer') {
+    return { tab: 'explorer', mode: 'collection', editId: null };
+  }
+  if (path === '/login') {
+    return { tab: 'login', mode: 'collection', editId: null };
+  }
+  return { tab: 'overview', mode: 'collection', editId: null };
+}
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -50,14 +79,66 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'studio' | 'explorer' | 'login'
-  const [studioMode, setStudioMode] = useState('collection'); // 'collection' | 'create' | 'edit'
-  const [predictionResult, setPredictionResult] = useState(null);
-  const [loadingPrediction, setLoadingPrediction] = useState(false);
+  const initialRoute = parseRoute(window.location.pathname);
+  const [activeTab, setActiveTab] = useState(initialRoute.tab); // 'overview' | 'studio' | 'explorer' | 'login'
+  const [studioMode, setStudioMode] = useState(initialRoute.mode); // 'collection' | 'create' | 'edit'
+  const [predictionsByGameId, setPredictionsByGameId] = useState({});
+  const [analyzingGameIds, setAnalyzingGameIds] = useState({});
   const [selectedGameId, setSelectedGameId] = useState(null);
   const [selectedGame, setSelectedGame] = useState(null);
   const [editingGame, setEditingGame] = useState(null);
   const [importedGame, setImportedGame] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const selectedGameIdRef = useRef(selectedGameId);
+  selectedGameIdRef.current = selectedGameId;
+  const toastTimerRef = useRef(null);
+
+  const showToast = (message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), 3800);
+  };
+
+  const navigateTo = (path) => {
+    const parsed = parseRoute(path);
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setActiveTab(parsed.tab);
+    setStudioMode(parsed.mode);
+  };
+
+  const handleLinkClick = (e, path) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return; // Allow opening in a new browser tab/window natively
+    }
+    e.preventDefault();
+    navigateTo(path);
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const parsed = parseRoute(window.location.pathname);
+      setActiveTab(parsed.tab);
+      setStudioMode(parsed.mode);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Load editing game if user opens /studio/edit/:id directly or in a new tab
+  useEffect(() => {
+    const parsed = parseRoute(window.location.pathname);
+    if (parsed.tab === 'studio' && parsed.mode === 'edit' && parsed.editId && (!editingGame || editingGame.id !== parsed.editId)) {
+      fetch(`${API_BASE}/api/private-games/${parsed.editId}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) setEditingGame(data);
+        })
+        .catch(() => {});
+    }
+  }, [activeTab, studioMode]);
 
   // Dynamic page title based on active tab and studio mode
   useEffect(() => {
@@ -96,7 +177,7 @@ export default function App() {
 
   const handleLoginSuccess = (userObj) => {
     setUser(userObj);
-    setActiveTab('studio'); // Redirect to studio upon login
+    navigateTo(ROUTES.studio); // Redirect to studio upon login
   };
 
   const handleLogout = () => {
@@ -152,16 +233,11 @@ export default function App() {
   const handleSelectGame = (game) => {
     setSelectedGame(game);
     setSelectedGameId(game?.id || null);
-    if (game?.latest_prediction) {
-      setPredictionResult(game.latest_prediction);
-    } else {
-      setPredictionResult(null);
-    }
   };
 
   const handlePredictGame = async (gameId) => {
     if (!gameId) return;
-    setLoadingPrediction(true);
+    setAnalyzingGameIds((prev) => ({ ...prev, [gameId]: true }));
     try {
       const res = await fetch(`${API_BASE}/api/private-games/${gameId}/analyze`, {
         method: 'POST'
@@ -171,20 +247,61 @@ export default function App() {
         throw new Error(errorData.detail || `Prediction failed with status ${res.status}`);
       }
       const data = await res.json();
-      setPredictionResult(data);
+      setPredictionsByGameId((prev) => ({ ...prev, [gameId]: data }));
+      if (selectedGameIdRef.current === gameId) {
+        setSelectedGame((prev) => (prev && prev.id === gameId ? { ...prev, latest_prediction: data, status: 'analyzed' } : prev));
+      }
     } catch (err) {
       console.error('Prediction error:', err);
-      alert(err.message || 'Could not communicate with prediction engine.');
+      showToast(err.message || 'Could not communicate with prediction engine.', 'error');
     } finally {
-      setLoadingPrediction(false);
+      setAnalyzingGameIds((prev) => {
+        const next = { ...prev };
+        delete next[gameId];
+        return next;
+      });
     }
   };
 
-  const handleGameSelectFromExplorer = (game) => {
-    setImportedGame(game);
-    setStudioMode('create');
-    setActiveTab('studio');
+  const handleGameSelectFromExplorer = async (game) => {
+    try {
+      const payload = {
+        name: game.name || 'Untitled Project',
+        description: game.clean_description || game.short_description || 'No description provided.',
+        developer: game.developer || 'Independent Studio',
+        publisher: game.publisher || 'Independent Studio',
+        primary_genre: game.primary_genre || 'Action',
+        genres: game.genres || game.primary_genre || 'Action;Indie',
+        categories: game.categories || 'Single-player',
+        steamspy_tags: game.steamspy_tags || '',
+        platforms: game.platforms || 'windows',
+        price: game.price !== undefined && game.price !== null ? Number(game.price) : 19.99,
+        english: 1,
+        required_age: 0,
+        achievements: game.achievements || 0,
+        username: user?.username || 'guest'
+      };
+      const res = await fetch(`${API_BASE}/api/private-games`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.detail || 'Could not save game to Developer Studio.');
+      }
+      navigateTo(ROUTES.explorer);
+      showToast(`Saved "${payload.name}" to Developer Studio!`, 'success');
+    } catch (err) {
+      console.error('Save from database error:', err);
+      showToast(err.message || 'Failed to save game to Developer Studio.', 'error');
+    }
   };
+
+  const activePredictionResult = selectedGameId
+    ? (predictionsByGameId[selectedGameId] || selectedGame?.latest_prediction || null)
+    : null;
+  const isSelectedGameAnalyzing = Boolean(selectedGameId && analyzingGameIds[selectedGameId]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -202,9 +319,10 @@ export default function App() {
       >
         <div style={{ maxWidth: '1600px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           {/* Brand & Logo */}
-          <div
-            onClick={() => setActiveTab('overview')}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', cursor: 'pointer' }}
+          <a
+            href={ROUTES.overview}
+            onClick={(e) => handleLinkClick(e, ROUTES.overview)}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', cursor: 'pointer', textDecoration: 'none' }}
           >
             <div
               style={{
@@ -232,33 +350,39 @@ export default function App() {
                 Data-driven insights for successful launches
               </p>
             </div>
-          </div>
+          </a>
 
-          {/* Segmented Navigation Tabs */}
+          {/* Segmented Navigation Tabs (Real URL Links for Multi-Tab Workflow) */}
           <div className="segmented-nav">
-            <button
-              onClick={() => setActiveTab('overview')}
+            <a
+              href={ROUTES.overview}
+              onClick={(e) => handleLinkClick(e, ROUTES.overview)}
               className={`segmented-tab ${activeTab === 'overview' ? 'active' : ''}`}
+              style={{ textDecoration: 'none' }}
             >
               <Home size={15} style={{ color: activeTab === 'overview' ? 'var(--primary)' : 'inherit' }} />
               <span>Overview</span>
-            </button>
+            </a>
 
-            <button
-              onClick={() => setActiveTab('studio')}
+            <a
+              href={ROUTES.studio}
+              onClick={(e) => handleLinkClick(e, ROUTES.studio)}
               className={`segmented-tab ${activeTab === 'studio' ? 'active' : ''}`}
+              style={{ textDecoration: 'none' }}
             >
               <Sparkles size={15} style={{ color: activeTab === 'studio' ? 'var(--primary)' : 'inherit' }} />
               <span>Developer Studio</span>
-            </button>
+            </a>
 
-            <button
-              onClick={() => setActiveTab('explorer')}
+            <a
+              href={ROUTES.explorer}
+              onClick={(e) => handleLinkClick(e, ROUTES.explorer)}
               className={`segmented-tab ${activeTab === 'explorer' ? 'active' : ''}`}
+              style={{ textDecoration: 'none' }}
             >
               <Database size={15} style={{ color: activeTab === 'explorer' ? 'var(--primary)' : 'inherit' }} />
               <span>Games Database</span>
-            </button>
+            </a>
           </div>
 
           {/* User Auth & Engine Status */}
@@ -300,14 +424,15 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={() => setActiveTab('login')}
+              <a
+                href={ROUTES.login}
+                onClick={(e) => handleLinkClick(e, ROUTES.login)}
                 className="btn-secondary"
-                style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                style={{ padding: '5px 12px', fontSize: '0.78rem', textDecoration: 'none' }}
               >
                 <LogIn size={13} />
                 <span>Sign In</span>
-              </button>
+              </a>
             )}
           </div>
         </div>
@@ -315,18 +440,18 @@ export default function App() {
 
       {/* Main Content Area */}
       <main style={{ flex: 1, maxWidth: '1600px', width: '100%', margin: '0 auto', padding: '1.75rem 2rem' }}>
-        <ErrorBoundary>
+        <ErrorBoundary key={`${activeTab}:${studioMode}`}>
           {activeTab === 'overview' && (
             <LandingPage
-              onNavigateToStudio={() => setActiveTab('studio')}
-              onNavigateToExplorer={() => setActiveTab('explorer')}
+              onNavigateToStudio={() => navigateTo(ROUTES.studio)}
+              onNavigateToExplorer={() => navigateTo(ROUTES.explorer)}
             />
           )}
 
           {activeTab === 'login' && (
             <LoginPage
               onLogin={handleLoginSuccess}
-              onCancel={() => setActiveTab('studio')}
+              onCancel={() => navigateTo(ROUTES.studio)}
             />
           )}
 
@@ -339,11 +464,12 @@ export default function App() {
                   selectedGameId={selectedGameId}
                   onSelectGame={handleSelectGame}
                   onPredictGame={handlePredictGame}
-                  loadingPrediction={loadingPrediction}
-                  onAddNewGame={() => setStudioMode('create')}
+                  analyzingGameIds={analyzingGameIds}
+                  predictionsByGameId={predictionsByGameId}
+                  onAddNewGame={() => navigateTo(ROUTES.studioCreate)}
                   onEditGame={(game) => {
                     setEditingGame(game);
-                    setStudioMode('edit');
+                    navigateTo(`/studio/edit/${game.id}`);
                   }}
                   descriptionAnalyzerActive={descriptionAnalyzerActive}
                   hitAnalyzerActive={hitAnalyzerActive}
@@ -355,16 +481,16 @@ export default function App() {
                   <DescriptionAnalyzerPane
                     active={descriptionAnalyzerActive}
                     onToggleActive={handleToggleDescriptionAnalyzer}
-                    result={predictionResult}
-                    loading={loadingPrediction}
+                    result={activePredictionResult}
+                    loading={isSelectedGameAnalyzing}
                   />
 
                   {/* Bottom Pane: Commercial Hit Analyzer */}
                   <HitAnalyzerPane
                     active={hitAnalyzerActive}
                     onToggleActive={handleToggleHitAnalyzer}
-                    result={predictionResult}
-                    loading={loadingPrediction}
+                    result={activePredictionResult}
+                    loading={isSelectedGameAnalyzing}
                   />
                 </div>
               </div>
@@ -374,16 +500,16 @@ export default function App() {
                 initialGame={studioMode === 'edit' ? editingGame : importedGame}
                 currentUser={user}
                 onCancel={() => {
-                  setStudioMode('collection');
                   setImportedGame(null);
                   setEditingGame(null);
+                  navigateTo(ROUTES.studio);
                 }}
                 onSaveSuccess={(savedGame, andPredict) => {
-                  setStudioMode('collection');
                   setSelectedGameId(savedGame.id);
                   setSelectedGame(savedGame);
                   setImportedGame(null);
                   setEditingGame(null);
+                  navigateTo(ROUTES.studio);
                   if (andPredict) {
                     handlePredictGame(savedGame.id);
                   }
@@ -432,24 +558,27 @@ export default function App() {
                 Platform Navigation
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem' }}>
-                <span
-                  onClick={() => setActiveTab('overview')}
-                  style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block' }}
+                <a
+                  href={ROUTES.overview}
+                  onClick={(e) => handleLinkClick(e, ROUTES.overview)}
+                  style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block', textDecoration: 'none' }}
                 >
                   Overview
-                </span>
-                <span
-                  onClick={() => setActiveTab('studio')}
-                  style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block' }}
+                </a>
+                <a
+                  href={ROUTES.studio}
+                  onClick={(e) => handleLinkClick(e, ROUTES.studio)}
+                  style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block', textDecoration: 'none' }}
                 >
                   Developer Studio
-                </span>
-                <span
-                  onClick={() => setActiveTab('explorer')}
-                  style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block' }}
+                </a>
+                <a
+                  href={ROUTES.explorer}
+                  onClick={(e) => handleLinkClick(e, ROUTES.explorer)}
+                  style={{ color: 'var(--primary)', cursor: 'pointer', display: 'inline-block', textDecoration: 'none' }}
                 >
                   Games Database
-                </span>
+                </a>
               </div>
             </div>
           </div>
@@ -462,6 +591,50 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: '1.5rem',
+            right: '1.5rem',
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '12px 16px',
+            borderRadius: 'var(--radius-sm)',
+            background: '#101726',
+            border: toast.type === 'error'
+              ? '1px solid rgba(244, 63, 94, 0.5)'
+              : '1px solid rgba(16, 185, 129, 0.5)',
+            boxShadow: toast.type === 'error'
+              ? '0 8px 25px rgba(244, 63, 94, 0.2)'
+              : '0 8px 25px rgba(16, 185, 129, 0.22)',
+            color: '#fff',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            maxWidth: '420px'
+          }}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle size={18} style={{ color: 'var(--status-negative-bright)', flexShrink: 0 }} />
+          ) : (
+            <CheckCircle2 size={18} style={{ color: 'var(--status-positive-bright)', flexShrink: 0 }} />
+          )}
+          <span style={{ flex: 1 }}>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            style={{ background: 'transparent', border: 'none', color: 'var(--outline)', cursor: 'pointer', padding: '2px', display: 'flex' }}
+            aria-label="Dismiss notification"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
