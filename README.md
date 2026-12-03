@@ -1,7 +1,7 @@
 <div align="center">
   <img src="frontend/public/favicon.svg" alt="GameMetrics Logo" width="88" height="88" />
   <h1>GameMetrics</h1>
-  <p><strong>Hybrid AI + ML Steam Game Viability &amp; Commercial Forecast Platform</strong></p>
+  <p><strong>A web-based system that allows game developers and publishers to search a database of released games (mainly Steam games) and to test their unreleased games against success prediction and game description analysis models.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" />
