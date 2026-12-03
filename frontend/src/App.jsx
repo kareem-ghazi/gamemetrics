@@ -11,7 +11,7 @@ import HitAnalyzerPane from './components/HitAnalyzerPane';
 import DatasetExplorer from './components/DatasetExplorer';
 import LoginPage from './components/LoginPage';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
 
 const ROUTES = {
   overview: '/',

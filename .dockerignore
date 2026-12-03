@@ -1,0 +1,15 @@
+.git/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.archive/
+raw_data/
+docs/
+tests/
+AGENTS/
+frontend/node_modules/
+frontend/dist/
+frontend-static/
+llm-pipeline/

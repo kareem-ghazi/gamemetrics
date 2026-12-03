@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { getHitTierMeta } from '../utils/tierUtils';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
 
 export default function DatasetExplorer({ onSelectGameForStudio }) {
   const [games, setGames] = useState([]);

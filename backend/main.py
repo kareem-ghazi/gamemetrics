@@ -21,6 +21,8 @@ from dotenv import load_dotenv
 
 from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from database import (
@@ -506,7 +508,9 @@ def find_similar_games(
 # ---------------------------------------------------------------------------
 @app.get("/", tags=["Status"])
 def root_status():
-    """Health check and backend telemetry status."""
+    """Health check and backend telemetry status (or SPA index when SERVE_FRONTEND=1)."""
+    if os.getenv("SERVE_FRONTEND") == "1":
+        return FileResponse(os.path.join(PROJECT_ROOT, "frontend", "dist", "index.html"))
     return {
         "status": "healthy",
         "app_name": "GameMetrics API",
@@ -878,6 +882,18 @@ def get_metadata():
             "active_features_count": state.model_metrics.get("active_features_count"),
         },
     }
+
+
+if os.getenv("SERVE_FRONTEND") == "1":
+    _frontend_dist = os.path.join(PROJECT_ROOT, "frontend", "dist")
+    app.mount("/assets", StaticFiles(directory=os.path.join(_frontend_dist, "assets")), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        candidate = os.path.join(_frontend_dist, full_path)
+        if full_path and os.path.isfile(candidate):
+            return FileResponse(candidate)
+        return FileResponse(os.path.join(_frontend_dist, "index.html"))
 
 
 if __name__ == "__main__":
