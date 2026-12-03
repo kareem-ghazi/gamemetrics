@@ -43,8 +43,8 @@ MIN_REVIEWS_THRESHOLD: int = 50
 #   approval_rate >= HIT_APPROVAL_THRESHOLD  -> 1 (Clear Hit)
 #   approval_rate <  FLOP_APPROVAL_THRESHOLD -> 0 (Clear Flop)
 #   in between                               -> -1 (Borderline / Gray Zone, excluded from binary fit)
-HIT_APPROVAL_THRESHOLD: float = 0.92
-FLOP_APPROVAL_THRESHOLD: float = 0.55
+HIT_APPROVAL_THRESHOLD: float = 0.80
+FLOP_APPROVAL_THRESHOLD: float = 0.60
 
 # 3-Tier Confidence gating bounds on predicted Hit probability:
 CONFIDENCE_HIT_THRESHOLD: float = 0.65

@@ -254,7 +254,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: 'var(--status-positive-bright)', width: '5px', height: '5px' }} />
-                  Hits (≥92%)
+                  Hits (≥80%)
                 </button>
                 <button
                   type="button"
@@ -263,7 +263,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: '#fbbf24', width: '5px', height: '5px' }} />
-                  Borderline (55–91%)
+                  Borderline (60–79%)
                 </button>
                 <button
                   type="button"
@@ -272,7 +272,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: 'var(--status-negative-bright)', width: '5px', height: '5px' }} />
-                  Flops (&lt;55%)
+                  Flops (&lt;60%)
                 </button>
               </div>
             </div>

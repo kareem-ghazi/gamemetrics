@@ -90,8 +90,8 @@ def test_games_three_tier_filtering(client):
     tc = meta["tier_counts"]
     assert tc["hit"] + tc["borderline"] + tc["flop"] == 27810
     assert tc["hit"] > 0 and tc["borderline"] > 0 and tc["flop"] > 0
-    assert meta["thresholds"]["hit_approval"] == 0.92
-    assert meta["thresholds"]["flop_approval"] == 0.55
+    assert meta["thresholds"]["hit_approval"] == 0.80
+    assert meta["thresholds"]["flop_approval"] == 0.60
 
     for tier_val in (1, -1, 0):
         res = client.get(f"/games?is_hit={tier_val}&limit=5")
@@ -143,5 +143,5 @@ def test_predict_three_tier_response(client):
         assert data["confidence_tier"] == data["prediction_label"]
         assert "decision_band" in data and len(data["decision_band"]) > 0
         assert 0.0 <= data["hit_probability"] <= 1.0
-        assert data["features_used_count"] == 411
+        assert data["features_used_count"] == 407
         assert len(data["similar_games"]) == 3

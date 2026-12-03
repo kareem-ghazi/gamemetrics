@@ -35,16 +35,16 @@ steam-hit-predictor/
 │   └── crainbramp_steam_dataset_2025/ # Kaggle 2025 analytics (CSV-only package)
 ├── cleaned_data/                # Cleaned & stratified three-folder dataset architecture (strictly sorted by appid)
 │   ├── train/                   # 80% train split
-│   │   ├── games.csv            # 22,248 rows, 426 cols (411 model features, target is_hit at end)
+│   │   ├── games.csv            # 22,248 rows, 426 cols (407 numeric XGBoost features, target is_hit at end)
 │   │   └── games_descriptions.csv # 22,248 rows, 5 cols (appid, short, about, detailed, clean_description)
 │   ├── valid/                   # 10% validation split
-│   │   ├── games.csv            # 2,781 rows, 426 cols (411 model features)
+│   │   ├── games.csv            # 2,781 rows, 426 cols (407 numeric XGBoost features)
 │   │   └── games_descriptions.csv # 2,781 rows, 5 cols
 │   └── test/                    # 10% test split
-│       ├── games.csv            # 2,781 rows, 426 cols (411 model features)
+│       ├── games.csv            # 2,781 rows, 426 cols (407 numeric XGBoost features)
 │       └── games_descriptions.csv # 2,781 rows, 5 cols
 ├── saved_models/                # Stores resulting model files
-│   ├── ml_models/               # Ensemble .pkl, price_scaler.pkl (MinMaxScaler), & feature_transformer.pkl
+│   ├── ml_models/               # XGBoost numeric .pkl, price_scaler.pkl (MinMaxScaler), & feature_transformer.pkl
 │   └── llm_adapters/            # Fine-tuned LoRA adapter weights & tokenizer (standard precision, no quantization)
 ├── llm-pipeline/                
 │   ├── baseline_results/        # Baseline & fine-tuning benchmark metric JSONs
@@ -57,13 +57,12 @@ steam-hit-predictor/
 │   ├── lora_training.py         # Standard FP16/BF16 LoRA fine-tuning (multi-GPU DDP & local)
 │   └── gamemetrics_lora_kaggle.ipynb # Standalone Kaggle 2x T4 GPU DDP LoRA training notebook (auto-loads Kaggle dataset)
 ├── ml-pipeline/                 # Modular, refactored machine learning pipeline
-│   ├── config.py                # 3-tier contrast thresholds (>=0.92 Hit, <0.55 Flop, [0.35, 0.65] confidence gating), FX rates & helpers
+│   ├── config.py                # 3-tier contrast thresholds (>=0.80 Hit, <0.60 Flop, [0.35, 0.65] confidence gating), FX rates & helpers
 │   ├── cleaner.py               # Raw attribute ingestion, HTML cleaning, USD conversion & data filtering
 │   ├── feature_transformer.py   # Multi-label, leak-free 5-fold OOF Bayesian TE (on clear-contrast rows) & multi-view TF-IDF/SVD
 │   ├── data_prep.py             # Pipeline orchestrator (3-tier contrast labeling {1, -1, 0}, ordered DataFrame assembly, 80/10/10 split)
 │   ├── generate_vibe_scores.py  # Leak-free pre-release vibe scorer (boundary regexes + pitch craft)
-│   ├── ensemble_model.py        # Multi-architecture FoldBagged & Convex Blend / Stacking Meta-HGB classifier wrapper
-│   └── xgboost_train.py         # Multi-architecture benchmark, OOF ensemble selection & 3-tier confidence evaluation
+│   └── xgboost_train.py         # Regularized numeric XGBoost classifier training & 3-tier confidence evaluation
 ├── backend/                     
 │   ├── main.py                  
 │   └── requirements.txt         
@@ -96,7 +95,7 @@ graph TD
     C -->|1. Sends Description| D[[Local LLM via LoRA]]
     D -->|2. Returns JSON Scores| C
     
-    C -->|3. Merges Scores + Tabular Data| E[(Ensemble Classifier + 3-Tier Gating)]
+    C -->|3. Merges Scores + Tabular Data| E[(XGBoost Numeric + 3-Tier Gating)]
     E -->|4. Returns Hit / Borderline / Flop| C
     
     C -->|5. Sends Final Result & Similar Games| B
@@ -116,11 +115,11 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 * [x] In `data_prep.py`, load attributes directly from `raw_data/dataset_attributes/`, clean tabular data, and drop rows missing developer or publisher entirely (no imputation).
 * [x] Filter games under 50 reviews first (`total_reviews >= 50`), yielding 27,971 robust, well-reviewed games.
 * [x] Clean and prepare Steam descriptions (stripping HTML tags, unescaping HTML entities, normalizing text) and create `clean_description`.
-* [x] Engineer `approval_rate`: (Positive Ratings / Total Reviews), `rating_text` Steam tiers, and 3-tier gray-zone contrast target `is_hit` (`1` = Clear Hit >= 0.92 [5,994 games, 21.6%], `0` = Clear Flop < 0.55 [2,549 games, 9.2%], `-1` = Borderline gray zone 0.55–0.92 [19,267 games, 69.3%], retaining full 27,810-game catalog for explorer/similarity search while excluding `-1` from binary classifier fitting).
+* [x] Engineer `approval_rate`: (Positive Ratings / Total Reviews), `rating_text` Steam tiers, and 3-tier gray-zone contrast target `is_hit` (`1` = Clear Hit >= 0.80 [15,552 games, 55.9%], `0` = Clear Flop < 0.60 [3,525 games, 12.7%], `-1` = Borderline gray zone 0.60–0.80 [8,733 games, 31.4%], retaining full 27,810-game catalog for explorer/similarity search while excluding `-1` from binary classifier fitting).
 * [x] Unify price format to USD using `currency.csv` exchange rates and apply `MinMaxScaler` to price (`price_scaled` in [0, 1], saved to `saved_models/ml_models/price_scaler.pkl`). Remove ordinal encoding and preserve raw categorical columns.
 * [x] In `generate_vibe_scores.py`, eliminate post-launch target leakage (`approval_rate`, `owners`, `average_playtime`) and hidden LLM-unobservable noise (`release_year`, unprompted tags/publisher) and score `hype_score`, `story_score`, and `nostalgia_score` via word-boundary regexes and pitch-craft signals strictly from `(name, genres, clean_description)`, integrated into `data_prep.py`.
-* [x] Split and prepare the cleaned dataset into three stratified folders in `cleaned_data/`: `cleaned_data/train/`, `cleaned_data/valid/`, and `cleaned_data/test/`, strictly sorted by `appid` ascending with logically ordered columns and regular integer review ratings, each containing 2 files: `games.csv` (train: 22,248, valid: 2,781, test: 2,781; 426 cols with 411 leak-free Pure `GamePredictionRequest` model features including 5-fold OOF Bayesian TE fit strictly on `{0, 1}` contrast rows, multi-view TF-IDF/SVD, `TOP_N_TAGS=250`, and target `is_hit` at end) and `games_descriptions.csv` (train: 22,248, valid: 2,781, test: 2,781; 5 cols: `appid`, `short_description`, `about_the_game`, `detailed_description`, `clean_description`).
-* [x] Train and benchmark 7 base architectures (`CatBoost`, `XGBoost Numeric`, `XGBoost Cat`, `HistGradientBoosting`, `ExtraTrees`, `RandomForest`, `MLP`) and 5 ensemble strategies in `ml-pipeline/xgboost_train.py` & `ml-pipeline/ensemble_model.py`, selecting `Convex Blend (OOF)` on the clear-contrast split (`0.9469` test ROC-AUC, `0.2641` test LogLoss, `89.46%` test contrast accuracy @ `0.50` / `89.34%` @ `0.482`, and **`92.98%` accuracy / `90.18%` balanced accuracy / `0.9519` F1 at `90.0%` coverage** under 3-tier confidence gating `p >= 0.65` or `p <= 0.35`).
+* [x] Split and prepare the cleaned dataset into three stratified folders in `cleaned_data/`: `cleaned_data/train/`, `cleaned_data/valid/`, and `cleaned_data/test/`, strictly sorted by `appid` ascending with logically ordered columns and regular integer review ratings, each containing 2 files: `games.csv` (train: 22,248, valid: 2,781, test: 2,781; 426 cols with 411 transformer features from which `407` numeric features feed XGBoost [including 5-fold OOF Bayesian TE fit strictly on `{0, 1}` contrast rows `15,262` in train, multi-view TF-IDF/SVD, `TOP_N_TAGS=250`], and target `is_hit` at end) and `games_descriptions.csv` (train: 22,248, valid: 2,781, test: 2,781; 5 cols: `appid`, `short_description`, `about_the_game`, `detailed_description`, `clean_description`).
+* [x] Train regularized numeric `XGBoost (Numeric)` classifier in `ml-pipeline/xgboost_train.py` (removing `ensemble_model.py`) on the clear-contrast split (`0.8968` test ROC-AUC, `0.2905` test LogLoss, `87.83%` test contrast accuracy @ `0.50` / `87.89%` @ `0.505`, and **`91.19%` accuracy / `76.19%` balanced accuracy / `0.9495` F1 at `90.5%` coverage** under 3-tier confidence gating `p >= 0.65` or `p <= 0.35`).
 
 #### Phase 2: LLM Baselines (llm-pipeline)
 
@@ -139,18 +138,18 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 #### Phase 4: The FastAPI Backend (backend/)
 
 * [x] Create `main.py` that loads `cleaned_data/` into memory and initializes both the XGBoost classifier and the LoRA adapter.
-* [x] Create a `/predict` endpoint that accepts new game data, processes the description through the local LLM pipeline to extract vibe scores, runs the ML ensemble with 3-tier confidence gating (`Hit` `p>=0.65`, `Borderline` `0.35<p<0.65`, `Flop` `p<=0.35`, returning `confidence_tier` and `decision_band`), and returns the result alongside `/games?is_hit=1|-1|0` filtering and `/metadata` tier telemetry.
+* [x] Create a `/predict` endpoint that accepts new game data, processes the description through the local LLM pipeline to extract vibe scores, runs the numeric XGBoost classifier with 3-tier confidence gating (`Hit` `p>=0.65`, `Borderline` `0.35<p<0.65`, `Flop` `p<=0.35`, returning `confidence_tier` and `decision_band`), and returns the result alongside `/games?is_hit=1|-1|0` filtering and `/metadata` tier telemetry.
 * [x] Create a `/similar` endpoint that filters the loaded dataset to return 3 historical games matching the predicted game's genre, price bracket, and `rating_text`.
 
 #### Phase 5: The React Frontend Dashboard (frontend/)
 
-* [x] Build a **Dataset Explorer** component to display the `cleaned_data/` games in a UI grid with split filtering tabs (`all`, `train` [22,248], `valid` [2,781], `test` [2,781]), 3-tier outcome tabs (`All Releases`, `Hits (≥92%)`, `Borderline (55–91%)`, `Flops (<55%)`), server-side price bracket and sorting across all 27,810 records, high-contrast narrative vibe signal meters, clean card layouts (split badges removed from cards, redundant dropdown removed), and an interactive slide-over **Game Inspection Pane** displaying deep commercial telemetry, ratio bars, platforms, tags, Steam features, and store narrative lore on card click.
+* [x] Build a **Dataset Explorer** component to display the `cleaned_data/` games in a UI grid with split filtering tabs (`all`, `train` [22,248], `valid` [2,781], `test` [2,781]), 3-tier outcome tabs (`All Releases`, `Hits (≥80%)`, `Borderline (60–79%)`, `Flops (<60%)`), server-side price bracket and sorting across all 27,810 records, high-contrast narrative vibe signal meters, clean card layouts (split badges removed from cards, redundant dropdown removed), and an interactive slide-over **Game Inspection Pane** displaying deep commercial telemetry, ratio bars, platforms, tags, Steam features, and store narrative lore on card click.
 * [x] Build a **Developer Studio & Private Projects Collection** architecture (`PrivateProjectsCollection.jsx`) displaying saved private projects in a card grid modeled after the Dataset Explorer, with search, status filters (All/Analyzed/Awaiting), 3-tier `HIT`/`BORDERLINE`/`FLOP` card badges via shared `tierUtils`, selection-based prediction, project counter removed, and direct CRUD operations against the SQLite database.
 * [x] Build a dedicated **Game Creation & Editor Page** (`GameEditorPage.jsx`) containing all 11 studio parameters with empty default inputs for new projects, omitting redundant top header bars when adding games, and bottom actions for "Back to My Projects", "Save to Database", and "Save & Predict".
 * [x] Build a **Dual-Pane Stacked Results Analyzer** (`DescriptionAnalyzerPane.jsx` & `HitAnalyzerPane.jsx`) with independent toggles to display narrative sentiment momentum, 3-tier confidence forecast (`COMMERCIAL HIT` emerald / `BORDERLINE / MIXED` amber / `MARKET UNDERPERFORMER` rose with `decision_band` subtitle), probability gauge, and 3 nearest historical benchmarks.
 * [x] Build a **Studio Authentication System** (`LoginPage.jsx`) supporting credentials login (with fixed full-width dark styled password inputs) and social connectors for Google, Steam, and GitHub.
-* [x] Build a dedicated **Landing Page** (`LandingPage.jsx`) showcasing platform intelligence, live 4-metric strip (`93.0%` 3-tier contrast accuracy / `411` features), and predictive architecture specs.
-* [x] Build a standalone **Static Prototype Frontend** (`frontend-static/`) with pre-bundled placeholder games (130 curated releases from `cleaned_data/` re-labeled to 23 Hits / 94 Borderline / 13 Flops), client-side in-memory search and 3-tier filtering, slide-over detail inspection pane, browser `localStorage` private project persistence, and simulated tools generating realistic randomized narrative signals and 3-tier `Hit`/`Borderline`/`Flop` predictions with zero backend dependencies.
+* [x] Build a dedicated **Landing Page** (`LandingPage.jsx`) showcasing platform intelligence, live 4-metric strip (`91.2%` 3-tier contrast accuracy / `407` features), and predictive architecture specs.
+* [x] Build a standalone **Static Prototype Frontend** (`frontend-static/`) with pre-bundled placeholder games (130 curated releases from `cleaned_data/` re-labeled to 64 Hits / 48 Borderline / 18 Flops), client-side in-memory search and 3-tier filtering, slide-over detail inspection pane, browser `localStorage` private project persistence, and simulated tools generating realistic randomized narrative signals and 3-tier `Hit`/`Borderline`/`Flop` predictions with zero backend dependencies.
 
 #### Phase 6: Testing & Detailed Documentation (tests/ & docs/)
 

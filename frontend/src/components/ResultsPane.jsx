@@ -24,7 +24,7 @@ export default function ResultsPane({ result, loading }) {
           Calculating Commercial Forecast...
         </h3>
         <p style={{ color: 'var(--on-surface-variant)', maxWidth: '380px', fontSize: '0.875rem', lineHeight: 1.5 }}>
-          Evaluating 411 market dimensions, OOF target encodings, narrative pitch depth, and historical Steam benchmarks...
+          Evaluating 407 market dimensions, OOF target encodings, narrative pitch depth, and historical Steam benchmarks...
         </p>
       </div>
     );
@@ -175,7 +175,7 @@ export default function ResultsPane({ result, loading }) {
               Market Dimensions
             </span>
             <span className="font-mono" style={{ fontSize: '1rem', fontWeight: 600, color: '#fff' }}>
-              {result.features_used_count || 411} Features
+              {result.features_used_count || 407} Features
             </span>
           </div>
         </div>

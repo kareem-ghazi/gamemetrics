@@ -174,10 +174,10 @@ The palette is engineered for prolonged data analysis sessions under low-light c
 - **Secondary Atmospheric Blue (`#2a475e`):** Structural anchor used for secondary button fills, passive borders, and table headers.
 
 ### Telemetry & Sentiment Semantic Status Tiers
-- **Clear Hit / Overwhelmingly Positive (>=92% Contrast Target / p>=0.65):** `#10b981` (Emerald Base) / `#4ade80` (Luminous Highlight).
+- **Clear Hit / Overwhelmingly Positive (>=80% Contrast Target / p>=0.65):** `#10b981` (Emerald Base) / `#4ade80` (Luminous Highlight).
 - **Sustained / Very Positive:** `#38bdf8` (Vibrant Sky Cyan).
-- **Borderline / Gray-Zone Mixed (55–91% Historical / 0.35 < p < 0.65 Confidence Band):** `#f59e0b` (Amber Glow / `#fbbf24` Text).
-- **Clear Flop / Market Underperformer (<55% Contrast Target / p<=0.35):** `#f43f5e` (Rose Coral).
+- **Borderline / Gray-Zone Mixed (60–79% Historical / 0.35 < p < 0.65 Confidence Band):** `#f59e0b` (Amber Glow / `#fbbf24` Text).
+- **Clear Flop / Market Underperformer (<60% Contrast Target / p<=0.35):** `#f43f5e` (Rose Coral).
 
 ### Functional Borders & Glows
 - Passive dividers: `rgba(51, 65, 85, 0.6)`.

@@ -703,7 +703,7 @@ def predict_game_hit(req: GamePredictionRequest):
     """
     Accepts game concept data, extracts vibe scores via LoRA LLM adapter,
     transforms tabular and pitch features into the trained feature vector,
-    predicts Hit/Flop with the saved ML ensemble, and returns 3 similar historical games.
+    predicts Hit/Flop with the saved XGBoost numeric classifier, and returns 3 similar historical games.
     """
     vibe_override = req.vibe_scores.model_dump() if req.vibe_scores else None
     return execute_game_prediction(req.model_dump(), vibe_scores_override=vibe_override)

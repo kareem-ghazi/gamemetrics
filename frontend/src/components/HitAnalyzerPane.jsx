@@ -112,7 +112,7 @@ export default function HitAnalyzerPane({
                 }}
               />
               <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)' }}>
-                Forecasting 3-tier hit confidence across 411 tabular &amp; NLP features...
+                Forecasting 3-tier hit confidence across 407 numeric &amp; NLP features...
               </p>
             </div>
           ) : result ? (
