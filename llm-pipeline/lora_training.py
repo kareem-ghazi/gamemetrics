@@ -112,7 +112,7 @@ def resolve_data_dir(data_dir: str = "cleaned_data") -> str:
     return data_dir_str if data_dir_str.startswith("/kaggle") else os.path.abspath(data_dir_str)
 
 
-def resolve_output_dir(output_dir: str = "saved_models/llm_adapters/qwen_steam_vibe_lora") -> str:
+def resolve_output_dir(output_dir: str = "saved_models/llm_adapters/gamemetrics_lora_adapter") -> str:
     """Resolves output adapter directory (routes to /kaggle/working on Kaggle)."""
     if is_running_on_kaggle():
         if not output_dir.startswith("/kaggle/working"):
@@ -470,7 +470,7 @@ def detect_precision_config() -> Tuple[bool, bool, torch.dtype, str]:
 def run_lora_training(
     model_id: str = "Qwen/Qwen3.5-0.8B",
     data_dir: str = "cleaned_data",
-    output_dir: str = "saved_models/llm_adapters/qwen_steam_vibe_lora",
+    output_dir: str = "saved_models/llm_adapters/gamemetrics_lora_adapter",
     max_train_samples: Optional[int] = None,
     max_eval_samples: int = 30,
     eval_batch_size: int = 8,
@@ -775,7 +775,7 @@ def main():
         description="Steam Hit Predictor - Phase 3: Standard FP16/BF16 LoRA Fine-Tuning"
     )
     parser.add_argument("--data-dir", type=str, default="cleaned_data", help="Dataset directory or /kaggle/input path")
-    parser.add_argument("--output-dir", type=str, default="saved_models/llm_adapters/qwen_steam_vibe_lora", help="Adapter output directory")
+    parser.add_argument("--output-dir", type=str, default="saved_models/llm_adapters/gamemetrics_lora_adapter", help="Adapter output directory")
     parser.add_argument("--epochs", type=int, default=2, help="Number of fine-tuning epochs (default: 2)")
     parser.add_argument("--batch-size", type=int, default=4, help="Per-device train batch size (default: 4)")
     parser.add_argument("--grad-accum", type=int, default=2, help="Gradient accumulation steps (default: 2)")

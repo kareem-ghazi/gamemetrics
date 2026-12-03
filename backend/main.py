@@ -273,6 +273,7 @@ def initialize_ml_models():
 def initialize_llm():
     """Initializes Qwen3.5-0.8B tokenizer and standard FP16/BF16 LoRA adapter (no quantization)."""
     adapter_candidates = [
+        os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "gamemetrics_lora_adapter"),
         os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "qwen_steam_vibe_lora"),
         os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters"),
     ]
@@ -378,19 +379,19 @@ class VibeScores(BaseModel):
 
 
 class GamePredictionRequest(BaseModel):
-    name: str = Field(..., example="Chrono Odyssey", description="Title of the video game concept")
-    description: str = Field(..., example="A tactical sci-fi roguelike where you control time to survive procedural space fleets.", description="Detailed game concept description")
-    developer: str = Field(default="Independent Studio", example="Cosmic Byte", description="Developer studio name")
-    publisher: str = Field(default="Independent Studio", example="Cosmic Byte", description="Publisher name")
-    primary_genre: Optional[str] = Field(default=None, example="Action", description="Primary genre (auto-derived if omitted)")
-    genres: str = Field(default="Action;Indie;RPG", example="Action;Indie;RPG", description="Semicolon or comma-separated genres")
-    categories: Optional[str] = Field(default="Single-player;Steam Achievements", example="Single-player;Steam Achievements", description="Delimited category features")
-    steamspy_tags: Optional[str] = Field(default="Action;Roguelike;Sci-fi;Indie", example="Action;Roguelike;Sci-fi;Indie", description="Delimited player community tags")
-    platforms: Optional[str] = Field(default="windows", example="windows;mac", description="Supported platforms")
-    price: float = Field(default=19.99, ge=0.0, example=19.99, description="Base game retail price in USD")
-    english: int = Field(default=1, ge=0, le=1, example=1, description="English language support (1 or 0)")
-    required_age: int = Field(default=0, ge=0, example=0, description="Required minimum age")
-    achievements: int = Field(default=0, ge=0, example=15, description="Number of Steam achievements")
+    name: str = Field(..., json_schema_extra={"example": "Chrono Odyssey"}, description="Title of the video game concept")
+    description: str = Field(..., json_schema_extra={"example": "A tactical sci-fi roguelike where you control time to survive procedural space fleets."}, description="Detailed game concept description")
+    developer: str = Field(default="Independent Studio", json_schema_extra={"example": "Cosmic Byte"}, description="Developer studio name")
+    publisher: str = Field(default="Independent Studio", json_schema_extra={"example": "Cosmic Byte"}, description="Publisher name")
+    primary_genre: Optional[str] = Field(default=None, json_schema_extra={"example": "Action"}, description="Primary genre (auto-derived if omitted)")
+    genres: str = Field(default="Action;Indie;RPG", json_schema_extra={"example": "Action;Indie;RPG"}, description="Semicolon or comma-separated genres")
+    categories: Optional[str] = Field(default="Single-player;Steam Achievements", json_schema_extra={"example": "Single-player;Steam Achievements"}, description="Delimited category features")
+    steamspy_tags: Optional[str] = Field(default="Action;Roguelike;Sci-fi;Indie", json_schema_extra={"example": "Action;Roguelike;Sci-fi;Indie"}, description="Delimited player community tags")
+    platforms: Optional[str] = Field(default="windows", json_schema_extra={"example": "windows;mac"}, description="Supported platforms")
+    price: float = Field(default=19.99, ge=0.0, json_schema_extra={"example": 19.99}, description="Base game retail price in USD")
+    english: int = Field(default=1, ge=0, le=1, json_schema_extra={"example": 1}, description="English language support (1 or 0)")
+    required_age: int = Field(default=0, ge=0, json_schema_extra={"example": 0}, description="Required minimum age")
+    achievements: int = Field(default=0, ge=0, json_schema_extra={"example": 15}, description="Number of Steam achievements")
     vibe_scores: Optional[VibeScores] = Field(default=None, description="Optional manual override of vibe scores")
 
 
