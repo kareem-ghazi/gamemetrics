@@ -263,7 +263,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: '#fbbf24', width: '5px', height: '5px' }} />
-                  Borderline (60–79%)
+                  Mixed (60–79%)
                 </button>
                 <button
                   type="button"

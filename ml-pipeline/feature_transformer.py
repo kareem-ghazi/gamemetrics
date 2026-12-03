@@ -7,9 +7,6 @@ import pandas as pd
 from scipy.sparse import hstack
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold
-from sklearn.naive_bayes import ComplementNB
 from sklearn.preprocessing import MultiLabelBinarizer
 
 from config import (
@@ -20,17 +17,14 @@ from config import (
 
 class SteamFeatureTransformer:
     """
-    Leak-free feature engineering pipeline for pre-release Steam hit prediction:
+    Leak-free, OOF-free feature engineering pipeline for pre-release Steam hit prediction:
     - Multi-label indicators (platforms, genres, categories, top-N tags).
-    - Smoothed Bayesian multi-entity target encodings (developer, publisher, tags,
-      categories, genres) fit via 5-fold Out-of-Fold CV on train, then full-train lookup.
-    - Multi-view word/char TF-IDF Out-of-Fold linear & Naive Bayes probabilities plus
-      TruncatedSVD latent text projections on concept + store description text.
-    - Structural & vibe interaction signals (no post-launch owners/playtime/review leakage).
+    - Multi-view word/char TF-IDF + TruncatedSVD latent text projections on concept + store description text.
+    - Structural & vibe interaction signals (no post-launch owners/playtime/review leakage, no OOF target encodings).
     - Frequency-thresholded pd.Categorical encodings for native categorical tree splits.
     """
 
-    ENG_PREFIXES = ("oof_", "nlp_", "svdd_", "svdm_")
+    ENG_PREFIXES = ("svdd_", "svdm_")
     ENG_STATIC_COLS = [
         "vibe_sum", "hype_x_story", "self_published",
         "desc_len", "desc_words", "title_len",
@@ -46,7 +40,6 @@ class SteamFeatureTransformer:
         min_category_count: int = MIN_CATEGORY_COUNT,
         top_n_tags: int = TOP_N_TAGS,
         n_svd_components: int = 20,
-        n_folds: int = 5,
         random_state: int = 42,
     ):
         self.min_dev_count = min_dev_count
@@ -55,7 +48,6 @@ class SteamFeatureTransformer:
         self.min_category_count = min_category_count
         self.top_n_tags = top_n_tags
         self.n_svd_components = n_svd_components
-        self.n_folds = n_folds
         self.random_state = random_state
 
         self.cat_cols = ["developer", "publisher", "platforms", "primary_genre"]
@@ -82,23 +74,10 @@ class SteamFeatureTransformer:
         self.engineered_cols: List[str] = []
         self.feature_names: List[str] = []
 
-        # Supervised pre-release encoders (fit strictly on train split)
-        self.global_hit_mean: float = 0.55
-        self.entity_te_specs: List[Tuple[str, float, bool]] = [
-            ("developer", 4.0, True),
-            ("publisher", 4.0, True),
-            ("tags", 12.0, True),
-            ("categories", 12.0, False),
-            ("genres", 15.0, False),
-        ]
-        self.entity_te_maps: Dict[str, Tuple[Dict[str, float], Dict[str, int]]] = {}
-
+        # Unsupervised pre-release TF-IDF + SVD encoders (fit strictly on train split, no OOF/target usage)
         self.vw_full: Optional[TfidfVectorizer] = None
         self.vc_char: Optional[TfidfVectorizer] = None
         self.vd_desc: Optional[TfidfVectorizer] = None
-        self.lr_full: Optional[LogisticRegression] = None
-        self.nb_full: Optional[ComplementNB] = None
-        self.lr_desc: Optional[LogisticRegression] = None
         self.svd_desc: Optional[TruncatedSVD] = None
         self.svd_full: Optional[TruncatedSVD] = None
 
@@ -158,79 +137,6 @@ class SteamFeatureTransformer:
         desc_only = name_s + " | " + gen_s + " | " + desc_s
         char_id = name_s + " " + dev_s + " " + pub_s + " " + tag_s
         return studio_full, desc_only, char_id
-
-    def _fit_and_oof_entity_te(
-        self,
-        tokens_list: List[List[str]],
-        y: np.ndarray,
-        splits: List[Tuple[np.ndarray, np.ndarray]],
-        smooth: float,
-    ) -> Tuple[Dict[str, float], Dict[str, int], np.ndarray, np.ndarray, np.ndarray]:
-        """Computes fold-isolated OOF Bayesian target encodings plus full-train lookup map."""
-        oof_mean = np.full(len(y), self.global_hit_mean, dtype=float)
-        oof_max = np.full(len(y), self.global_hit_mean, dtype=float)
-        oof_cnt = np.zeros(len(y), dtype=float)
-
-        for f_tr, f_val in splits:
-            s_sum: Counter = Counter()
-            s_cnt: Counter = Counter()
-            for idx in f_tr:
-                lbl = float(y[idx])
-                for tok in tokens_list[idx]:
-                    s_sum[tok] += lbl
-                    s_cnt[tok] += 1
-            enc = {
-                k: (s_sum[k] + smooth * self.global_hit_mean) / (s_cnt[k] + smooth)
-                for k in s_cnt
-            }
-            for idx in f_val:
-                toks = tokens_list[idx]
-                vals = [enc.get(t, self.global_hit_mean) for t in toks]
-                oof_mean[idx] = float(np.mean(vals))
-                oof_max[idx] = float(np.max(vals))
-                oof_cnt[idx] = float(np.max([s_cnt.get(t, 0) for t in toks]))
-
-        full_sum: Counter = Counter()
-        full_cnt: Counter = Counter()
-        for toks, lbl in zip(tokens_list, y):
-            lbl_f = float(lbl)
-            for tok in toks:
-                full_sum[tok] += lbl_f
-                full_cnt[tok] += 1
-        full_enc = {
-            k: (full_sum[k] + smooth * self.global_hit_mean) / (full_cnt[k] + smooth)
-            for k in full_cnt
-        }
-        return full_enc, dict(full_cnt), oof_mean, oof_max, np.log1p(oof_cnt)
-
-    def _apply_entity_te(
-        self,
-        tokens_list: List[List[str]],
-        enc_map: Dict[str, float],
-        cnt_map: Dict[str, int],
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        means = np.empty(len(tokens_list), dtype=float)
-        maxes = np.empty(len(tokens_list), dtype=float)
-        cnts = np.empty(len(tokens_list), dtype=float)
-        for i, toks in enumerate(tokens_list):
-            vals = [enc_map.get(t, self.global_hit_mean) for t in toks]
-            means[i] = float(np.mean(vals))
-            maxes[i] = float(np.max(vals))
-            cnts[i] = float(np.max([cnt_map.get(t, 0) for t in toks]))
-        return means, maxes, np.log1p(cnts)
-
-    def _get_entity_token_map(self, df: pd.DataFrame, tag_tokens: pd.Series) -> Dict[str, List[List[str]]]:
-        dev_s = df.get("developer", pd.Series(["unknown"] * len(df), index=df.index))
-        pub_s = df.get("publisher", pd.Series(["unknown"] * len(df), index=df.index))
-        cat_s = df.get("categories", pd.Series([""] * len(df), index=df.index))
-        gen_s = df.get("genres", pd.Series([""] * len(df), index=df.index))
-        return {
-            "developer": self._extract_entity_tokens(dev_s),
-            "publisher": self._extract_entity_tokens(pub_s),
-            "tags": [t if t else ["unknown"] for t in tag_tokens],
-            "categories": self._extract_entity_tokens(cat_s),
-            "genres": self._extract_entity_tokens(gen_s),
-        }
 
     def _fit_internal(self, df: pd.DataFrame) -> Optional[pd.DataFrame]:
         # 1. Developer & Publisher native categorical thresholds
@@ -292,51 +198,11 @@ class SteamFeatureTransformer:
             tag_tokens, "tag", top_n=self.top_n_tags
         )
 
-        # 4. Supervised OOF Entity Target Encodings + Multi-View NLP TF-IDF / SVD
-        oof_overrides: Dict[str, np.ndarray] = {}
-        self.entity_te_maps = {}
+        # 4. Unsupervised Multi-View NLP TF-IDF + TruncatedSVD Projections (No OOF / No Target Leakage)
+        svd_overrides: Dict[str, np.ndarray] = {}
         self.engineered_cols = list(self.ENG_STATIC_COLS)
 
-        has_targets = "is_hit" in df.columns and len(df) >= 20
-        raw_y = df["is_hit"].astype(int).values if has_targets else None
-        labeled_mask = np.isin(raw_y, [0, 1]) if raw_y is not None else np.zeros(0, dtype=bool)
-        labeled_idx = np.where(labeled_mask)[0]
-        unlabeled_idx = np.where(~labeled_mask)[0]
-        if raw_y is not None and len(labeled_idx) >= 20 and len(np.unique(raw_y[labeled_idx])) >= 2:
-            y_lab = raw_y[labeled_idx]
-            self.global_hit_mean = float(np.mean(y_lab))
-            skf = StratifiedKFold(n_splits=self.n_folds, shuffle=True, random_state=self.random_state)
-            splits_sub = list(skf.split(np.zeros(len(y_lab)), y_lab))
-
-            token_map = self._get_entity_token_map(df, tag_tokens)
-            for name, smooth, include_max_cnt in self.entity_te_specs:
-                toks_all = token_map[name]
-                toks_lab = [toks_all[i] for i in labeled_idx]
-                enc_map, cnt_map, oof_m_lab, oof_mx_lab, oof_c_lab = self._fit_and_oof_entity_te(
-                    toks_lab, y_lab, splits_sub, smooth=smooth
-                )
-                self.entity_te_maps[name] = (enc_map, cnt_map)
-
-                oof_m = np.full(len(df), self.global_hit_mean, dtype=float)
-                oof_mx = np.full(len(df), self.global_hit_mean, dtype=float)
-                oof_c = np.zeros(len(df), dtype=float)
-                oof_m[labeled_idx] = oof_m_lab
-                oof_mx[labeled_idx] = oof_mx_lab
-                oof_c[labeled_idx] = oof_c_lab
-                if len(unlabeled_idx) > 0:
-                    um, umx, uc = self._apply_entity_te([toks_all[i] for i in unlabeled_idx], enc_map, cnt_map)
-                    oof_m[unlabeled_idx] = um
-                    oof_mx[unlabeled_idx] = umx
-                    oof_c[unlabeled_idx] = uc
-
-                oof_overrides[f"oof_{name}_te_mean"] = np.round(oof_m, 5)
-                self.engineered_cols.append(f"oof_{name}_te_mean")
-                if include_max_cnt:
-                    oof_overrides[f"oof_{name}_te_max"] = np.round(oof_mx, 5)
-                    oof_overrides[f"oof_{name}_cnt_log"] = np.round(oof_c, 5)
-                    self.engineered_cols.extend([f"oof_{name}_te_max", f"oof_{name}_cnt_log"])
-
-            # Multi-view NLP TF-IDF + OOF Logistic/NB probabilities + SVD
+        if len(df) >= 20:
             studio_full, desc_only, char_id = self._build_text_views(df)
             self.vw_full = TfidfVectorizer(max_features=45000, ngram_range=(1, 2), sublinear_tf=True, min_df=2)
             self.vc_char = TfidfVectorizer(max_features=25000, analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, min_df=4)
@@ -347,36 +213,6 @@ class SteamFeatureTransformer:
             M_tr = hstack([W_tr, C_tr]).tocsr()
             D_tr = self.vd_desc.fit_transform(desc_only)
 
-            M_lab = M_tr[labeled_idx]
-            D_lab = D_tr[labeled_idx]
-            oof_lr_lab = np.full(len(y_lab), self.global_hit_mean, dtype=float)
-            oof_nb_lab = np.full(len(y_lab), self.global_hit_mean, dtype=float)
-            oof_desc_lab = np.full(len(y_lab), self.global_hit_mean, dtype=float)
-            for f_tr, f_val in splits_sub:
-                oof_lr_lab[f_val] = LogisticRegression(max_iter=1000, C=1.2).fit(M_lab[f_tr], y_lab[f_tr]).predict_proba(M_lab[f_val])[:, 1]
-                oof_nb_lab[f_val] = ComplementNB(alpha=0.8).fit(M_lab[f_tr], y_lab[f_tr]).predict_proba(M_lab[f_val])[:, 1]
-                oof_desc_lab[f_val] = LogisticRegression(max_iter=1000, C=0.8).fit(D_lab[f_tr], y_lab[f_tr]).predict_proba(D_lab[f_val])[:, 1]
-
-            self.lr_full = LogisticRegression(max_iter=1000, C=1.2).fit(M_lab, y_lab)
-            self.nb_full = ComplementNB(alpha=0.8).fit(M_lab, y_lab)
-            self.lr_desc = LogisticRegression(max_iter=1000, C=0.8).fit(D_lab, y_lab)
-
-            oof_lr = np.full(len(df), self.global_hit_mean, dtype=float)
-            oof_nb = np.full(len(df), self.global_hit_mean, dtype=float)
-            oof_desc = np.full(len(df), self.global_hit_mean, dtype=float)
-            oof_lr[labeled_idx] = oof_lr_lab
-            oof_nb[labeled_idx] = oof_nb_lab
-            oof_desc[labeled_idx] = oof_desc_lab
-            if len(unlabeled_idx) > 0:
-                oof_lr[unlabeled_idx] = self.lr_full.predict_proba(M_tr[unlabeled_idx])[:, 1]
-                oof_nb[unlabeled_idx] = self.nb_full.predict_proba(M_tr[unlabeled_idx])[:, 1]
-                oof_desc[unlabeled_idx] = self.lr_desc.predict_proba(D_tr[unlabeled_idx])[:, 1]
-
-            oof_overrides["nlp_lr_prob"] = np.round(oof_lr, 5)
-            oof_overrides["nlp_nb_prob"] = np.round(oof_nb, 5)
-            oof_overrides["nlp_desc_prob"] = np.round(oof_desc, 5)
-            self.engineered_cols.extend(["nlp_lr_prob", "nlp_nb_prob", "nlp_desc_prob"])
-
             n_svd_d = min(self.n_svd_components, max(1, D_tr.shape[1] - 1))
             n_svd_m = min(self.n_svd_components, max(1, M_tr.shape[1] - 1))
             self.svd_desc = TruncatedSVD(n_components=n_svd_d, random_state=self.random_state)
@@ -385,11 +221,11 @@ class SteamFeatureTransformer:
             svd_m_mat = self.svd_full.fit_transform(M_tr)
             for i in range(svd_d_mat.shape[1]):
                 col = f"svdd_{i}"
-                oof_overrides[col] = np.round(svd_d_mat[:, i], 5)
+                svd_overrides[col] = np.round(svd_d_mat[:, i], 5)
                 self.engineered_cols.append(col)
             for i in range(svd_m_mat.shape[1]):
                 col = f"svdm_{i}"
-                oof_overrides[col] = np.round(svd_m_mat[:, i], 5)
+                svd_overrides[col] = np.round(svd_m_mat[:, i], 5)
                 self.engineered_cols.append(col)
 
         # 5. Assemble complete feature order and prune all-zero indicators
@@ -403,7 +239,7 @@ class SteamFeatureTransformer:
             self.cat_cols
         )
 
-        transformed_train = self._transform_with_overrides(df, overrides=oof_overrides if oof_overrides else None)
+        transformed_train = self._transform_with_overrides(df, overrides=svd_overrides if svd_overrides else None)
         all_zero_cols = [
             c for c in dict.fromkeys(transformed_train.columns)
             if c not in self.cat_cols and (transformed_train[c] == 0).all()
@@ -424,7 +260,7 @@ class SteamFeatureTransformer:
         return self
 
     def fit_transform(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Fits transformer and returns 5-fold Out-of-Fold transformed training features."""
+        """Fits transformer and returns transformed training features."""
         return self._fit_internal(df)
 
     def _transform_with_overrides(
@@ -502,42 +338,25 @@ class SteamFeatureTransformer:
         feature_dict["is_free"] = (price <= 0.0).astype(int)
         feature_dict["log_achievements"] = np.round(np.log1p(np.clip(achievements, 0, None)), 5)
 
-        # 6. Supervised OOF / Full-Train Encodings & Multi-View NLP Projections
-        if self.entity_te_maps:
-            if overrides is not None:
-                for col, vals in overrides.items():
-                    feature_dict[col] = vals
-            else:
-                token_map = self._get_entity_token_map(df_copy, tag_tokens)
-                for name, _, include_max_cnt in self.entity_te_specs:
-                    enc_map, cnt_map = self.entity_te_maps[name]
-                    m, mx, c = self._apply_entity_te(token_map[name], enc_map, cnt_map)
-                    feature_dict[f"oof_{name}_te_mean"] = np.round(m, 5)
-                    if include_max_cnt:
-                        feature_dict[f"oof_{name}_te_max"] = np.round(mx, 5)
-                        feature_dict[f"oof_{name}_cnt_log"] = np.round(c, 5)
+        # 6. Multi-View NLP TruncatedSVD Projections
+        if overrides is not None:
+            for col, vals in overrides.items():
+                feature_dict[col] = vals
+        elif self.vw_full is not None and self.vc_char is not None and self.vd_desc is not None:
+            studio_full, desc_only, char_id = self._build_text_views(df_copy)
+            W_x = self.vw_full.transform(studio_full)
+            C_x = self.vc_char.transform(char_id)
+            M_x = hstack([W_x, C_x]).tocsr()
+            D_x = self.vd_desc.transform(desc_only)
 
-                if self.vw_full is not None and self.vc_char is not None and self.vd_desc is not None:
-                    studio_full, desc_only, char_id = self._build_text_views(df_copy)
-                    W_x = self.vw_full.transform(studio_full)
-                    C_x = self.vc_char.transform(char_id)
-                    M_x = hstack([W_x, C_x]).tocsr()
-                    D_x = self.vd_desc.transform(desc_only)
-
-                    if self.lr_full is not None:
-                        feature_dict["nlp_lr_prob"] = np.round(self.lr_full.predict_proba(M_x)[:, 1], 5)
-                    if self.nb_full is not None:
-                        feature_dict["nlp_nb_prob"] = np.round(self.nb_full.predict_proba(M_x)[:, 1], 5)
-                    if self.lr_desc is not None:
-                        feature_dict["nlp_desc_prob"] = np.round(self.lr_desc.predict_proba(D_x)[:, 1], 5)
-                    if self.svd_desc is not None:
-                        svd_d_mat = self.svd_desc.transform(D_x)
-                        for i in range(svd_d_mat.shape[1]):
-                            feature_dict[f"svdd_{i}"] = np.round(svd_d_mat[:, i], 5)
-                    if self.svd_full is not None:
-                        svd_m_mat = self.svd_full.transform(M_x)
-                        for i in range(svd_m_mat.shape[1]):
-                            feature_dict[f"svdm_{i}"] = np.round(svd_m_mat[:, i], 5)
+            if self.svd_desc is not None:
+                svd_d_mat = self.svd_desc.transform(D_x)
+                for i in range(svd_d_mat.shape[1]):
+                    feature_dict[f"svdd_{i}"] = np.round(svd_d_mat[:, i], 5)
+            if self.svd_full is not None:
+                svd_m_mat = self.svd_full.transform(M_x)
+                for i in range(svd_m_mat.shape[1]):
+                    feature_dict[f"svdm_{i}"] = np.round(svd_m_mat[:, i], 5)
 
         # 7. Native Categoricals
         dev_cats = self.cat_categories["developer"]
@@ -595,7 +414,6 @@ class SteamFeatureTransformer:
             "tag_binary_cols": self.tag_binary_cols,
             "engineered_cols": self.engineered_cols,
             "feature_names": self.feature_names,
-            "global_hit_mean": self.global_hit_mean,
         }
 
     @classmethod
@@ -622,7 +440,6 @@ class SteamFeatureTransformer:
         transformer.tag_binary_cols = data["tag_binary_cols"]
         transformer.engineered_cols = data.get("engineered_cols", [])
         transformer.feature_names = data["feature_names"]
-        transformer.global_hit_mean = data.get("global_hit_mean", 0.55)
 
         transformer.genre_mlb = MultiLabelBinarizer(classes=transformer.selected_genres)
         transformer.genre_mlb.fit([])

@@ -39,31 +39,19 @@ MIN_GENRE_COUNT: int = 20
 MIN_CATEGORY_COUNT: int = 30
 TOP_N_TAGS: int = 250
 MIN_REVIEWS_THRESHOLD: int = 50
-# Gray-zone contrast target thresholds:
-#   approval_rate >= HIT_APPROVAL_THRESHOLD  -> 1 (Clear Hit)
-#   approval_rate <  FLOP_APPROVAL_THRESHOLD -> 0 (Clear Flop)
-#   in between                               -> -1 (Borderline / Gray Zone, excluded from binary fit)
+# 3-Class target approval thresholds:
+#   approval_rate >= HIT_APPROVAL_THRESHOLD  -> 1 (Hit)
+#   approval_rate <  FLOP_APPROVAL_THRESHOLD -> 0 (Flop)
+#   in between                               -> -1 (Mixed)
 HIT_APPROVAL_THRESHOLD: float = 0.80
 FLOP_APPROVAL_THRESHOLD: float = 0.60
 
-# 3-Tier Confidence gating bounds on predicted Hit probability:
-CONFIDENCE_HIT_THRESHOLD: float = 0.65
-CONFIDENCE_FLOP_THRESHOLD: float = 0.35
+# Mapping between cleaned_data `is_hit` values {1, -1, 0} and 3-class XGBoost indices {0, 1, 2}
+IS_HIT_TO_XGB_TARGET: Dict[int, int] = {0: 0, -1: 1, 1: 2}
+XGB_TARGET_TO_IS_HIT: Dict[int, int] = {0: 0, 1: -1, 2: 1}
+IS_HIT_LABELS: Dict[int, str] = {1: "Hit", -1: "Mixed", 0: "Flop"}
 
 INVALID_TOKENS = {"", "nan", "unknown", "none", "null", "[]", "['']"}
-
-
-def classify_confidence_tier(
-    hit_probability: float,
-    hit_threshold: float = CONFIDENCE_HIT_THRESHOLD,
-    flop_threshold: float = CONFIDENCE_FLOP_THRESHOLD,
-) -> Tuple[int, str]:
-    """Maps predicted Hit probability to 3-tier classification: 1='Hit', 0='Flop', -1='Borderline'."""
-    if hit_probability >= hit_threshold:
-        return 1, "Hit"
-    if hit_probability <= flop_threshold:
-        return 0, "Flop"
-    return -1, "Borderline"
 
 
 def calculate_steam_rating_text(approval_rate: float, total_reviews: int) -> str:

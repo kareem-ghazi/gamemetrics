@@ -139,9 +139,9 @@ def test_predict_three_tier_response(client):
         assert res.status_code == 200
         data = res.json()
         assert data["is_hit"] in (-1, 0, 1)
-        assert data["prediction_label"] in ("Hit", "Flop", "Borderline")
+        assert data["prediction_label"] in ("Hit", "Flop", "Mixed")
         assert data["confidence_tier"] == data["prediction_label"]
         assert "decision_band" in data and len(data["decision_band"]) > 0
         assert 0.0 <= data["hit_probability"] <= 1.0
-        assert data["features_used_count"] == 407
+        assert data["features_used_count"] == 393
         assert len(data["similar_games"]) == 3

@@ -210,7 +210,7 @@ def split_and_save_data(
         pickle.dump(price_scaler, f)
     print(f"Saved price MinMaxScaler to: {scaler_save_path}")
 
-    # 3. Fit SteamFeatureTransformer strictly on train split (5-fold OOF for train)
+    # 3. Fit SteamFeatureTransformer strictly on train split (no OOF target encodings)
     print("Fitting SteamFeatureTransformer on train split in data_prep...")
     transformer = SteamFeatureTransformer()
     X_train_feat = transformer.fit_transform(train_df)

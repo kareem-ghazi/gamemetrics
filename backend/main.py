@@ -43,9 +43,8 @@ for p in [PROJECT_ROOT, ML_PIPELINE_DIR, LLM_PIPELINE_DIR, BACKEND_DIR]:
 from config import (
     HIT_APPROVAL_THRESHOLD,
     FLOP_APPROVAL_THRESHOLD,
-    CONFIDENCE_HIT_THRESHOLD,
-    CONFIDENCE_FLOP_THRESHOLD,
-    classify_confidence_tier,
+    XGB_TARGET_TO_IS_HIT,
+    IS_HIT_LABELS,
 )
 
 # Load environment variables
@@ -60,8 +59,6 @@ class AppState:
     feature_transformer: Optional[Any] = None
     training_features: List[str] = []
     price_scaler: Optional[Any] = None
-    hit_threshold: float = CONFIDENCE_HIT_THRESHOLD
-    flop_threshold: float = CONFIDENCE_FLOP_THRESHOLD
     model_metrics: Dict[str, Any] = {}
     
     # LLM State
@@ -256,16 +253,13 @@ def initialize_ml_models():
     state.feature_transformer = artifact["transformer"]
     state.training_features = artifact["training_features"]
     state.model_metrics = artifact.get("metrics", {}) or {}
-    state.hit_threshold = float(state.model_metrics.get("confidence_hit_threshold", CONFIDENCE_HIT_THRESHOLD))
-    state.flop_threshold = float(state.model_metrics.get("confidence_flop_threshold", CONFIDENCE_FLOP_THRESHOLD))
 
     if os.path.exists(scaler_path):
         with open(scaler_path, "rb") as f:
             state.price_scaler = pickle.load(f)
 
     print(
-        f"Loaded XGBoost classifier ({len(state.training_features)} features, "
-        f"3-tier thresholds: flop<={state.flop_threshold:.2f}, hit>={state.hit_threshold:.2f}, "
+        f"Loaded 3-class XGBoost classifier ({len(state.training_features)} features, "
         f"early stop best iter: {state.model_metrics.get('best_iteration')})."
     )
 
@@ -448,12 +442,12 @@ class SimilarGame(BaseModel):
 
 class PredictionResponse(BaseModel):
     game_name: str
-    is_hit: int = Field(..., description="1 = Clear Hit, 0 = Clear Flop, -1 = Borderline gray-zone")
-    prediction_label: str = Field(..., description="'Hit', 'Flop', or 'Borderline'")
-    confidence_tier: str = Field(..., description="3-tier label: 'Hit', 'Flop', or 'Borderline'")
-    decision_band: str = Field(..., description="Confidence band explanation for the 3-tier classification")
-    hit_probability: float = Field(..., description="Model probability [0.0, 1.0] of being a Clear Hit")
-    confidence_score: float = Field(..., description="Directional probability confidence [0.5, 1.0]")
+    is_hit: int = Field(..., description="1 = Hit, -1 = Mixed, 0 = Flop")
+    prediction_label: str = Field(..., description="'Hit', 'Mixed', or 'Flop'")
+    confidence_tier: str = Field(..., description="3-class predicted label: 'Hit', 'Mixed', or 'Flop'")
+    decision_band: str = Field(..., description="Class probability breakdown across Hit, Mixed, and Flop")
+    hit_probability: float = Field(..., description="Predicted probability [0.0, 1.0] of Hit class")
+    confidence_score: float = Field(..., description="Predicted class softmax probability [0.0, 1.0]")
     projected_rating_tier: str = Field(..., description="Projected Steam review rating tier")
     vibe_scores: VibeScores
     vibe_scores_source: str = Field(..., description="'lora_adapter' or 'heuristic_fallback'")
@@ -649,27 +643,24 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Feature transformation error: {str(e)}")
 
-    # 5. Execute 3-Tier Confidence + Gray-Zone Contrast Prediction
+    # 5. Execute Direct 3-Class XGBoost Prediction (Flop=0, Mixed=1, Hit=2)
     try:
-        proba_val = float(state.xgb_model.predict_proba(X)[0][1])
+        probs = state.xgb_model.predict_proba(X)[0]
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Model prediction error: {str(e)}")
 
-    pred_val, label = classify_confidence_tier(
-        proba_val,
-        hit_threshold=state.hit_threshold,
-        flop_threshold=state.flop_threshold,
-    )
-    confidence = max(proba_val, 1.0 - proba_val)
+    pred_idx = int(np.argmax(probs))
+    pred_val = XGB_TARGET_TO_IS_HIT[pred_idx]
+    label = IS_HIT_LABELS[pred_val]
+    proba_val = float(probs[2])
+    confidence = float(probs[pred_idx])
+    decision_band = f"3-Class XGBoost (Hit={probs[2]:.0%}, Mixed={probs[1]:.0%}, Flop={probs[0]:.0%})"
     if pred_val == 1:
-        decision_band = f"High-Confidence Hit (p >= {state.hit_threshold:.2f})"
-        rating_tier = "Overwhelmingly Positive" if proba_val >= 0.85 else "Very Positive"
+        rating_tier = "Overwhelmingly Positive" if proba_val >= 0.70 else "Very Positive"
     elif pred_val == 0:
-        decision_band = f"High-Confidence Flop (p <= {state.flop_threshold:.2f})"
-        rating_tier = "Mostly Negative" if proba_val <= 0.15 else "Mixed"
+        rating_tier = "Mostly Negative" if float(probs[0]) >= 0.60 else "Mixed"
     else:
-        decision_band = f"Borderline / Mixed ({state.flop_threshold:.2f} < p < {state.hit_threshold:.2f})"
-        rating_tier = "Mostly Positive" if proba_val >= 0.52 else "Mixed"
+        rating_tier = "Mostly Positive" if proba_val >= float(probs[0]) else "Mixed"
 
     # 7. Find 3 Similar Historical Games
     similar = find_similar_games(
@@ -932,15 +923,12 @@ def get_metadata():
         "thresholds": {
             "hit_approval": HIT_APPROVAL_THRESHOLD,
             "flop_approval": FLOP_APPROVAL_THRESHOLD,
-            "confidence_hit": state.hit_threshold,
-            "confidence_flop": state.flop_threshold,
         },
         "model_metrics": {
             "architecture": state.model_metrics.get("architecture"),
             "accuracy": state.model_metrics.get("accuracy"),
-            "contrast_accuracy": state.model_metrics.get("contrast_accuracy"),
+            "balanced_accuracy": state.model_metrics.get("balanced_accuracy"),
             "roc_auc": state.model_metrics.get("roc_auc"),
-            "selective_coverage": state.model_metrics.get("selective_coverage"),
             "active_features_count": state.model_metrics.get("active_features_count"),
         },
     }

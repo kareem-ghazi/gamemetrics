@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Phase 2 Model Training — Regularized Numeric XGBoost Classifier.
+Phase 2 Model Training — Regularized Numeric 3-Class XGBoost Classifier.
 
-Trains a single regularized XGBoost (`tree_method="hist"`) binary contrast classifier
-on strictly numeric, multi-hot, OOF target-encoded, and TF-IDF/SVD features
-(using >= 80% Hit vs < 60% Flop labels, excluding Borderline -1 rows), evaluates
-binary contrast and 3-tier confidence metrics on the holdout test split, and
-persists the fitted XGBClassifier + feature transformer to:
+Trains a single regularized 3-class XGBoost (`objective="multi:softprob"`, `num_class=3`)
+on strictly numeric, multi-hot, and TF-IDF/SVD features across ALL games in
+`cleaned_data/` (`1` = Hit >= 80%, `-1` = Mixed 60%–79%, `0` = Flop < 60%)
+without Out-of-Fold target encodings or post-hoc probability confidence thresholds,
+and persists the fitted XGBClassifier + feature transformer to:
     saved_models/ml_models/xgboost_hit_predictor.pkl
 """
 
@@ -42,8 +42,8 @@ for p in [CURRENT_DIR, PARENT_DIR]:
 from config import (
     HIT_APPROVAL_THRESHOLD,
     FLOP_APPROVAL_THRESHOLD,
-    CONFIDENCE_HIT_THRESHOLD,
-    CONFIDENCE_FLOP_THRESHOLD,
+    IS_HIT_TO_XGB_TARGET,
+    XGB_TARGET_TO_IS_HIT,
 )
 from data_prep import prepare_data, load_prepared_data
 
@@ -85,69 +85,21 @@ def filter_training_features(
     return selected, matched_exempt
 
 
-def _evaluate_probs(y_true: np.ndarray, probs: np.ndarray, threshold: float = 0.50) -> Dict[str, float]:
-    """Computes standard binary classification & calibration metrics at a probability cutoff."""
-    preds = (probs >= threshold).astype(int)
+def _evaluate_multiclass(y_true: np.ndarray, probs: np.ndarray) -> Dict[str, float]:
+    """Computes standard 3-class classification & calibration metrics directly from softmax probabilities."""
+    preds = np.argmax(probs, axis=1)
     clipped = np.clip(probs, 1e-6, 1.0 - 1e-6)
+    clipped /= clipped.sum(axis=1, keepdims=True)
     return {
         "accuracy": float(accuracy_score(y_true, preds)),
         "balanced_accuracy": float(balanced_accuracy_score(y_true, preds)),
-        "precision": float(precision_score(y_true, preds, zero_division=0)),
-        "recall": float(recall_score(y_true, preds, zero_division=0)),
-        "f1_score": float(f1_score(y_true, preds, zero_division=0)),
-        "roc_auc": float(roc_auc_score(y_true, clipped)),
-        "log_loss": float(log_loss(y_true, clipped)),
+        "precision": float(precision_score(y_true, preds, average="macro", zero_division=0)),
+        "recall": float(recall_score(y_true, preds, average="macro", zero_division=0)),
+        "f1_score": float(f1_score(y_true, preds, average="macro", zero_division=0)),
+        "weighted_f1": float(f1_score(y_true, preds, average="weighted", zero_division=0)),
+        "roc_auc": float(roc_auc_score(y_true, clipped, multi_class="ovr", average="macro")),
+        "log_loss": float(log_loss(y_true, clipped, labels=[0, 1, 2])),
     }
-
-
-def _evaluate_3tier_confidence(
-    y_true: np.ndarray,
-    probs: np.ndarray,
-    hit_th: float = CONFIDENCE_HIT_THRESHOLD,
-    flop_th: float = CONFIDENCE_FLOP_THRESHOLD,
-) -> Dict[str, Any]:
-    """Evaluates 3-tier selective confidence accuracy (deciding p >= hit_th or p <= flop_th)."""
-    decided_mask = (probs >= hit_th) | (probs <= flop_th)
-    borderline_count = int((~decided_mask).sum())
-    if int(decided_mask.sum()) == 0:
-        return {
-            "accuracy": 0.0,
-            "balanced_accuracy": 0.0,
-            "f1_score": 0.0,
-            "coverage": 0.0,
-            "decided_count": 0,
-            "borderline_count": borderline_count,
-            "total_count": int(len(y_true)),
-        }
-    y_dec = y_true[decided_mask]
-    p_dec = probs[decided_mask]
-    preds_dec = (p_dec >= hit_th).astype(int)
-    return {
-        "accuracy": float(accuracy_score(y_dec, preds_dec)),
-        "balanced_accuracy": float(balanced_accuracy_score(y_dec, preds_dec)),
-        "f1_score": float(f1_score(y_dec, preds_dec, zero_division=0)),
-        "coverage": float(decided_mask.mean()),
-        "decided_count": int(decided_mask.sum()),
-        "borderline_count": borderline_count,
-        "total_count": int(len(y_true)),
-    }
-
-
-def _find_val_threshold(y_val: np.ndarray, probs_val: np.ndarray) -> float:
-    """Tunes decision threshold on validation split balancing Hit & Flop accuracy."""
-    best_th = 0.50
-    best_score = -1.0
-    for th in np.linspace(0.45, 0.55, 21):
-        preds = (probs_val >= th).astype(int)
-        acc = accuracy_score(y_val, preds)
-        rec_pos = recall_score(y_val, preds, pos_label=1, zero_division=0)
-        rec_neg = recall_score(y_val, preds, pos_label=0, zero_division=0)
-        bal_acc = 0.5 * (rec_pos + rec_neg)
-        score = 0.7 * acc + 0.3 * bal_acc
-        if score > best_score:
-            best_score = score
-            best_th = float(th)
-    return round(best_th, 3)
 
 
 def _sanitize_numeric_df(df: pd.DataFrame, num_cols: List[str]) -> pd.DataFrame:
@@ -165,9 +117,9 @@ def train_xgboost(
     seed: int = 42,
 ) -> Tuple[xgb.XGBClassifier, Dict[str, Any]]:
     """
-    Loads pre-prepared splits from cleaned_data/, trains a regularized numeric-only
-    XGBClassifier on Clear Hit (1) vs Clear Flop (0) labels, evaluates binary contrast
-    and 3-tier confidence performance, and persists to xgboost_hit_predictor.pkl.
+    Loads pre-prepared splits from cleaned_data/, trains a 3-class numeric-only
+    XGBClassifier predicting Flop (0), Mixed (-1), and Hit (1) directly from target labels,
+    evaluates on the holdout test split, and persists to xgboost_hit_predictor.pkl.
     """
     t_start = time.time()
     train_path = resolve_split_path(data_dir, "train")
@@ -183,112 +135,87 @@ def train_xgboost(
         prepare_data(output_dir=data_dir, model_save_dir=save_dir_abs)
 
     print(f"Loading prepared splits from: '{os.path.dirname(os.path.dirname(train_path))}'...")
-    (train_all_df, valid_all_df, test_all_df), transformer = load_prepared_data(
+    (train_df, valid_df, test_df), transformer = load_prepared_data(
         data_dir=data_dir, transformer_path=transformer_path
     )
 
-    # Filter out Borderline (-1) gray-zone rows for clean binary contrast training & evaluation
-    train_df = train_all_df[train_all_df["is_hit"].isin([0, 1])].reset_index(drop=True)
-    valid_df = valid_all_df[valid_all_df["is_hit"].isin([0, 1])].reset_index(drop=True)
-    test_df = test_all_df[test_all_df["is_hit"].isin([0, 1])].reset_index(drop=True)
     print(
-        f"Gray-Zone Contrast Filter (Hit>={HIT_APPROVAL_THRESHOLD:.0%} vs Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
-        f"Train {len(train_df):,}/{len(train_all_df):,} | "
-        f"Valid {len(valid_df):,}/{len(valid_all_df):,} | "
-        f"Test {len(test_df):,}/{len(test_all_df):,}"
+        f"3-Class Target Split (Hit>={HIT_APPROVAL_THRESHOLD:.0%} | Mixed {FLOP_APPROVAL_THRESHOLD:.0%}-{HIT_APPROVAL_THRESHOLD:.0%} | Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
+        f"Train {len(train_df):,} | Valid {len(valid_df):,} | Test {len(test_df):,}"
     )
 
     feature_cols, matched_exempt = filter_training_features(transformer.feature_names, exempt_features)
     if matched_exempt:
         print(f"Exempting {len(matched_exempt)} features from training ({len(matched_exempt)} skipped).")
 
-    # Keep numeric-only features (OOF encodings, TF-IDF/SVD, multi-hot tags, vibe & metadata numerics)
+    # Keep numeric-only features (multi-hot tags, TF-IDF/SVD, vibe & metadata numerics — no OOF)
     cat_cols = [c for c in feature_cols if isinstance(train_df[c].dtype, pd.CategoricalDtype)]
     num_cols = [c for c in feature_cols if c not in cat_cols]
     print(
-        f"Numeric-Only XGBoost Features: {len(num_cols)} active "
+        f"Numeric-Only 3-Class XGBoost Features: {len(num_cols)} active "
         f"(excluded {len(cat_cols)} raw categoricals: {cat_cols})"
     )
 
     X_train = _sanitize_numeric_df(train_df, num_cols)
-    y_train = train_df["is_hit"].values.astype(int)
+    y_train = train_df["is_hit"].astype(int).map(IS_HIT_TO_XGB_TARGET).values
     X_val = _sanitize_numeric_df(valid_df, num_cols)
-    y_val = valid_df["is_hit"].values.astype(int)
+    y_val = valid_df["is_hit"].astype(int).map(IS_HIT_TO_XGB_TARGET).values
     X_test = _sanitize_numeric_df(test_df, num_cols)
-    y_test = test_df["is_hit"].values.astype(int)
+    y_test = test_df["is_hit"].astype(int).map(IS_HIT_TO_XGB_TARGET).values
 
     model = xgb.XGBClassifier(
+        objective="multi:softprob",
+        num_class=3,
         tree_method="hist",
         n_estimators=n_estimators,
         max_depth=4,
-        learning_rate=0.03,
+        learning_rate=0.04,
         subsample=0.8,
         colsample_bytree=0.7,
         reg_lambda=5.0,
         reg_alpha=0.5,
         min_child_weight=10,
         random_state=seed,
-        eval_metric="logloss",
+        eval_metric="mlogloss",
         early_stopping_rounds=early_stopping_rounds,
     )
     model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
 
     best_iter = int(getattr(model, "best_iteration", n_estimators) or n_estimators)
-    probs_val = model.predict_proba(X_val)[:, 1]
-    sel_th = _find_val_threshold(y_val, probs_val)
-    val_at_tuned = _evaluate_probs(y_val, probs_val, threshold=sel_th)
-    tier3_val = _evaluate_3tier_confidence(
-        y_val, probs_val, hit_th=CONFIDENCE_HIT_THRESHOLD, flop_th=CONFIDENCE_FLOP_THRESHOLD
-    )
+    probs_val = model.predict_proba(X_val)
+    val_metrics = _evaluate_multiclass(y_val, probs_val)
     print(
-        f"Validation Results (best_iter={best_iter}, tuned_th={sel_th:.3f}) -> "
-        f"Contrast Acc={val_at_tuned['accuracy']:.4f} | ROC-AUC={val_at_tuned['roc_auc']:.4f} | "
-        f"LogLoss={val_at_tuned['log_loss']:.4f} | "
-        f"3-Tier Acc={tier3_val['accuracy']:.4f} @ {tier3_val['coverage']:.1%} cov"
+        f"Validation Results (best_iter={best_iter}) -> "
+        f"Acc={val_metrics['accuracy']:.4f} | BalAcc={val_metrics['balanced_accuracy']:.4f} | "
+        f"MacroF1={val_metrics['f1_score']:.4f} | ROC-AUC(OvR)={val_metrics['roc_auc']:.4f} | "
+        f"LogLoss={val_metrics['log_loss']:.4f}"
     )
 
-    # Holdout test evaluation
-    p_pred_final = model.predict_proba(X_test)[:, 1]
-    y_pred_final = (p_pred_final >= sel_th).astype(int)
-    final_at_tuned = _evaluate_probs(y_test, p_pred_final, threshold=sel_th)
-    final_at_050 = _evaluate_probs(y_test, p_pred_final, threshold=0.50)
-    tier3_test = _evaluate_3tier_confidence(
-        y_test, p_pred_final, hit_th=CONFIDENCE_HIT_THRESHOLD, flop_th=CONFIDENCE_FLOP_THRESHOLD
-    )
+    probs_test = model.predict_proba(X_test)
+    y_pred_test = np.argmax(probs_test, axis=1)
+    test_metrics = _evaluate_multiclass(y_test, probs_test)
 
-    # Evaluate 3-tier routing distribution across ALL test games (including gray-zone -1)
-    X_all_test = _sanitize_numeric_df(test_all_df, num_cols)
-    p_all_test = model.predict_proba(X_all_test)[:, 1]
-    n_route_hit = int((p_all_test >= CONFIDENCE_HIT_THRESHOLD).sum())
-    n_route_flop = int((p_all_test <= CONFIDENCE_FLOP_THRESHOLD).sum())
-    n_route_border = int(len(p_all_test) - n_route_hit - n_route_flop)
+    n_pred_hit = int((y_pred_test == 2).sum())
+    n_pred_mixed = int((y_pred_test == 1).sum())
+    n_pred_flop = int((y_pred_test == 0).sum())
 
     print("\n================ Holdout Test Set Evaluation ================")
-    print("Model Architecture: XGBoost (Numeric)")
+    print("Model Architecture: XGBoost (Numeric 3-Class)")
     print(
-        f"Contrast Test @ 0.50  -> Acc={final_at_050['accuracy']:.4f} | BalAcc={final_at_050['balanced_accuracy']:.4f} | "
-        f"F1={final_at_050['f1_score']:.4f} | ROC-AUC={final_at_050['roc_auc']:.4f} | LogLoss={final_at_050['log_loss']:.4f}"
+        f"3-Class Test -> Acc={test_metrics['accuracy']:.4f} | BalAcc={test_metrics['balanced_accuracy']:.4f} | "
+        f"MacroF1={test_metrics['f1_score']:.4f} | WeightedF1={test_metrics['weighted_f1']:.4f} | "
+        f"ROC-AUC(OvR)={test_metrics['roc_auc']:.4f} | LogLoss={test_metrics['log_loss']:.4f}"
     )
     print(
-        f"Contrast Test @ {sel_th:.3f} -> Acc={final_at_tuned['accuracy']:.4f} | BalAcc={final_at_tuned['balanced_accuracy']:.4f} | "
-        f"F1={final_at_tuned['f1_score']:.4f} | ROC-AUC={final_at_tuned['roc_auc']:.4f} | LogLoss={final_at_tuned['log_loss']:.4f}"
+        f"Predicted Distribution ({len(y_test):,} test games): "
+        f"Hit={n_pred_hit:,} ({n_pred_hit/len(y_test):.1%}) | "
+        f"Mixed={n_pred_mixed:,} ({n_pred_mixed/len(y_test):.1%}) | "
+        f"Flop={n_pred_flop:,} ({n_pred_flop/len(y_test):.1%})"
     )
-    print(
-        f"3-Tier Confident Band (p>={CONFIDENCE_HIT_THRESHOLD:.2f} or p<={CONFIDENCE_FLOP_THRESHOLD:.2f}) -> "
-        f"Acc={tier3_test['accuracy']:.4f} | BalAcc={tier3_test['balanced_accuracy']:.4f} | "
-        f"F1={tier3_test['f1_score']:.4f} | Coverage={tier3_test['coverage']:.1%} "
-        f"({tier3_test['decided_count']}/{tier3_test['total_count']})"
-    )
-    print(
-        f"Full-Catalog Routing ({len(p_all_test):,} test games): "
-        f"Hit={n_route_hit:,} ({n_route_hit/len(p_all_test):.1%}) | "
-        f"Borderline={n_route_border:,} ({n_route_border/len(p_all_test):.1%}) | "
-        f"Flop={n_route_flop:,} ({n_route_flop/len(p_all_test):.1%})"
-    )
-    print("\nClassification Report (@ tuned threshold):")
-    print(classification_report(y_test, y_pred_final, target_names=["Flop (0)", "Hit (1)"]))
-    print("Confusion Matrix:")
-    print(confusion_matrix(y_test, y_pred_final))
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_pred_test, target_names=["Flop (0)", "Mixed (-1)", "Hit (1)"]))
+    print("Confusion Matrix (rows=true [Flop, Mixed, Hit], cols=pred):")
+    print(confusion_matrix(y_test, y_pred_test))
     print(f"Elapsed training time: {time.time() - t_start:.2f}s")
     print("=============================================================\n")
 
@@ -298,27 +225,19 @@ def train_xgboost(
         print(f"  {rank:2d}. {feat:<30} {val:.4f}")
 
     metrics = {
-        "architecture": "XGBoost (Numeric)",
-        "accuracy": tier3_test["accuracy"],
-        "balanced_accuracy": tier3_test["balanced_accuracy"],
-        "contrast_accuracy": final_at_tuned["accuracy"],
-        "contrast_balanced_accuracy": final_at_tuned["balanced_accuracy"],
-        "precision": final_at_tuned["precision"],
-        "recall": final_at_tuned["recall"],
-        "f1_score": final_at_tuned["f1_score"],
-        "roc_auc": final_at_tuned["roc_auc"],
-        "log_loss": final_at_tuned["log_loss"],
-        "accuracy_at_050": final_at_050["accuracy"],
-        "f1_at_050": final_at_050["f1_score"],
-        "decision_threshold": sel_th,
-        "confidence_hit_threshold": CONFIDENCE_HIT_THRESHOLD,
-        "confidence_flop_threshold": CONFIDENCE_FLOP_THRESHOLD,
+        "architecture": "XGBoost (Numeric 3-Class)",
+        "accuracy": test_metrics["accuracy"],
+        "balanced_accuracy": test_metrics["balanced_accuracy"],
+        "precision": test_metrics["precision"],
+        "recall": test_metrics["recall"],
+        "f1_score": test_metrics["f1_score"],
+        "weighted_f1": test_metrics["weighted_f1"],
+        "roc_auc": test_metrics["roc_auc"],
+        "log_loss": test_metrics["log_loss"],
         "hit_approval_threshold": HIT_APPROVAL_THRESHOLD,
         "flop_approval_threshold": FLOP_APPROVAL_THRESHOLD,
-        "selective_coverage": tier3_test["coverage"],
-        "selective_f1": tier3_test["f1_score"],
         "best_iteration": best_iter,
-        "best_val_logloss": float(val_at_tuned["log_loss"]),
+        "best_val_logloss": float(val_metrics["log_loss"]),
         "active_features_count": len(num_cols),
         "exempt_features": matched_exempt,
     }
@@ -334,17 +253,18 @@ def train_xgboost(
         "exempt_features": matched_exempt,
         "cat_cols": [],
         "cat_categories": transformer.cat_categories,
+        "class_mapping": XGB_TARGET_TO_IS_HIT,
         "metrics": metrics,
     }
     with open(model_artifact_path, "wb") as f:
         pickle.dump(artifact, f)
 
-    print(f"\nSaved XGBoost numeric model artifact to: {model_artifact_path}")
+    print(f"\nSaved 3-class XGBoost numeric model artifact to: {model_artifact_path}")
     return model, metrics
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train Regularized Numeric XGBoost Steam Hit Classifier")
+    parser = argparse.ArgumentParser(description="Train Regularized Numeric 3-Class XGBoost Steam Hit Classifier")
     parser.add_argument("--data-dir", default="cleaned_data", help="Directory with prepared splits")
     parser.add_argument("--model-save-dir", default="saved_models/ml_models", help="Model artifact destination")
     parser.add_argument("--early-stopping-rounds", type=int, default=40)

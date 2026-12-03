@@ -21,11 +21,11 @@ export function getHitTierMeta(isHit, fallbackLabel = '') {
     };
   }
 
-  if (isHit === -1 || String(fallbackLabel || '').toLowerCase() === 'borderline') {
+  if (isHit === -1 || ['mixed', 'borderline'].includes(String(fallbackLabel || '').toLowerCase())) {
     return {
-      tier: 'Borderline',
-      shortLabel: 'BORDERLINE',
-      bannerLabel: 'BORDERLINE / MIXED',
+      tier: 'Mixed',
+      shortLabel: 'MIXED',
+      bannerLabel: 'MIXED RECEPTION',
       badgeClass: 'badge-mixed',
       accentColor: '#fbbf24',
       dotColor: 'var(--status-warning)',
