@@ -1,8 +1,7 @@
 import os
 import sys
 import pickle
-import shutil
-from typing import Tuple, Optional, List
+from typing import Tuple
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -197,15 +196,11 @@ def split_and_save_data(
     seed: int = 42
 ) -> Tuple[Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame], Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame], Tuple[MinMaxScaler, SteamFeatureTransformer]]:
     """Splits cleaned data into train/valid/test, scales price with MinMaxScaler, fits transformer, and saves sorted splits."""
-    os.makedirs(output_dir, exist_ok=True)
     train_dir = os.path.join(output_dir, "train")
     valid_dir = os.path.join(output_dir, "valid")
     test_dir = os.path.join(output_dir, "test")
-    for d in [train_dir, valid_dir, test_dir]:
+    for d in [train_dir, valid_dir, test_dir, model_save_dir]:
         os.makedirs(d, exist_ok=True)
-
-    model_dir_abs = os.path.abspath(model_save_dir if os.path.isabs(model_save_dir) else os.path.join(PARENT_DIR, model_save_dir))
-    os.makedirs(model_dir_abs, exist_ok=True)
 
     # 1. Stratified train/valid/test split
     temp_ratio = valid_ratio + test_ratio
@@ -214,7 +209,7 @@ def split_and_save_data(
     valid_df, test_df = train_test_split(temp_df, test_size=(1.0 - valid_share), random_state=seed, stratify=temp_df["is_hit"])
 
     # 2. MinMaxScaler for price (fit on train split only)
-    price_scaler = MinMaxScaler(feature_range=(0, 1))
+    price_scaler = MinMaxScaler()
     price_scaler.fit(train_df[["price"]])
 
     for split in [train_df, valid_df, test_df]:
@@ -226,7 +221,7 @@ def split_and_save_data(
     valid_df = valid_df.sort_values(by="appid").reset_index(drop=True)
     test_df = test_df.sort_values(by="appid").reset_index(drop=True)
 
-    scaler_save_path = os.path.join(model_dir_abs, "price_scaler.pkl")
+    scaler_save_path = os.path.join(model_save_dir, "price_scaler.pkl")
     with open(scaler_save_path, "wb") as f:
         pickle.dump(price_scaler, f)
     print(f"Saved price MinMaxScaler to: {scaler_save_path}")
@@ -238,7 +233,7 @@ def split_and_save_data(
     X_val_feat = transformer.transform(valid_df)
     X_test_feat = transformer.transform(test_df)
 
-    transformer_save_path = os.path.join(model_dir_abs, "feature_transformer.pkl")
+    transformer_save_path = os.path.join(model_save_dir, "feature_transformer.pkl")
     with open(transformer_save_path, "wb") as f:
         pickle.dump(transformer, f)
     print(f"Saved SteamFeatureTransformer to: {transformer_save_path}")
@@ -253,14 +248,6 @@ def split_and_save_data(
     train_desc = train_df[[c for c in desc_columns if c in train_df.columns]].copy()
     valid_desc = valid_df[[c for c in desc_columns if c in valid_df.columns]].copy()
     test_desc = test_df[[c for c in desc_columns if c in test_df.columns]].copy()
-
-    # Final sorting verification
-    train_attr = train_attr.sort_values(by="appid").reset_index(drop=True)
-    train_desc = train_desc.sort_values(by="appid").reset_index(drop=True)
-    valid_attr = valid_attr.sort_values(by="appid").reset_index(drop=True)
-    valid_desc = valid_desc.sort_values(by="appid").reset_index(drop=True)
-    test_attr = test_attr.sort_values(by="appid").reset_index(drop=True)
-    test_desc = test_desc.sort_values(by="appid").reset_index(drop=True)
 
     # 6. Save splits to disk
     train_attr.to_csv(os.path.join(train_dir, "games.csv"), index=False)

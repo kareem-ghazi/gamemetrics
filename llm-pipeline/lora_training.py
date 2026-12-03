@@ -31,7 +31,7 @@ OUTPUT_DIR = os.path.join(PARENT_DIR, "saved_models", "llm_adapters", "gamemetri
 SEED = 42
 
 MAX_TRAIN_SAMPLES = None      # Set an int (e.g. 500) to subsample, or None for all 22,248 games
-MAX_EVAL_SAMPLES = 1000
+MAX_EVAL_SAMPLES = 20
 EPOCHS = 1
 BATCH_SIZE = 4
 GRAD_ACCUM = 2

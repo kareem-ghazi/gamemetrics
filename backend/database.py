@@ -8,7 +8,6 @@ import os
 import sqlite3
 import json
 from typing import Dict, Any, List, Optional
-from datetime import datetime
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamemetrics.db")
 
@@ -77,14 +76,9 @@ def init_db():
 
 
 def row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
-    if not row:
-        return {}
     d = dict(row)
     if d.get("latest_prediction"):
-        try:
-            d["latest_prediction"] = json.loads(d["latest_prediction"])
-        except Exception:
-            pass
+        d["latest_prediction"] = json.loads(d["latest_prediction"])
     return d
 
 

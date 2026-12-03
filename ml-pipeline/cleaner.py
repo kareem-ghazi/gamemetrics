@@ -43,16 +43,10 @@ def load_dataset_from_attributes(
         ]
 
     print(f"Loading {len(attributes)} attributes from: {raw_dir}...")
-    df_merged = None
-    for attr in attributes:
-        attr_file = os.path.join(raw_dir, f"{attr}.csv")
-        if not os.path.exists(attr_file):
-            raise FileNotFoundError(f"Missing required attribute file: {attr_file}")
-        col_df = pd.read_csv(attr_file)
-        if df_merged is None:
-            df_merged = col_df
-        else:
-            df_merged = df_merged.merge(col_df, on="appid", how="inner")
+    df_merged = pd.read_csv(os.path.join(raw_dir, f"{attributes[0]}.csv"))
+    for attr in attributes[1:]:
+        col_df = pd.read_csv(os.path.join(raw_dir, f"{attr}.csv"))
+        df_merged = df_merged.merge(col_df, on="appid")
 
     print(f"Loaded {len(df_merged):,} records across {len(attributes)} attributes.")
     return df_merged
@@ -94,10 +88,9 @@ def prepare_descriptions(df: pd.DataFrame) -> pd.DataFrame:
 def unify_price_to_usd(df: pd.DataFrame) -> pd.DataFrame:
     """Converts foreign currency prices to USD using standard FX rates."""
     df = df.copy()
-    if "currency" in df.columns:
-        rates = df["currency"].astype(str).str.strip().str.upper().map(CURRENCY_TO_USD).fillna(1.0)
-        df["price"] = (df["price"].astype(float) * rates).round(2)
-        df["currency"] = "USD"
+    rates = df["currency"].astype(str).str.strip().str.upper().map(CURRENCY_TO_USD).fillna(1.0)
+    df["price"] = (df["price"].astype(float) * rates).round(2)
+    df["currency"] = "USD"
     return df
 
 
@@ -118,8 +111,7 @@ def clean_dataset(df: pd.DataFrame) -> pd.DataFrame:
 
     # 2. Standardize semicolon-separated fields
     for col in ["platforms", "categories", "genres", "steamspy_tags"]:
-        if col in df.columns:
-            df[col] = df[col].apply(lambda val: ";".join(sorted(parse_delimited_tokens(val))))
+        df[col] = df[col].apply(lambda val: ";".join(sorted(parse_delimited_tokens(val))))
 
     # 3. Filter missing developer or publisher entirely (no imputation)
     dev_str = df["developer"].astype(str).str.strip().str.lower()

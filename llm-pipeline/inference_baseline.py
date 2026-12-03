@@ -31,7 +31,7 @@ def load_cleaned_data(
     for split in splits:
         df_g = pd.read_csv(os.path.join(data_dir, split, "games.csv"))
         df_d = pd.read_csv(os.path.join(data_dir, split, "games_descriptions.csv"))
-        merged = pd.merge(df_g, df_d, on="appid", how="inner")
+        merged = pd.merge(df_g, df_d, on="appid")
         merged["split"] = split
         dfs.append(merged)
 
@@ -232,7 +232,7 @@ class SteamLLMInferenceBaseline:
 
 def run_inference_baseline(
     model_id: str = "Qwen/Qwen3.5-0.8B",
-    num_samples: int = 5,
+    num_samples: int = 25,
     data_dir: str = DEFAULT_DATA_DIR,
     output_path: str = DEFAULT_OUTPUT_PATH
 ) -> Dict[str, Any]:

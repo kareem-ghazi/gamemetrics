@@ -1,16 +1,16 @@
 {
   "model_id": "Qwen/Qwen3.5-0.8B",
   "device": "cuda",
-  "timestamp": "2026-10-30 22:06:52",
-  "total_samples": 5,
-  "valid_json_count": 5,
+  "timestamp": "2026-12-03 19:31:15",
+  "total_samples": 25,
+  "valid_json_count": 25,
   "validity_rate": 100.0,
-  "avg_latency_sec": 6.073,
-  "avg_tokens_per_sec": 6.8,
+  "avg_latency_sec": 5.836,
+  "avg_tokens_per_sec": 7.1,
   "ram_summary": {
-    "peak_process_ram_gb": 2.078,
+    "peak_process_ram_gb": 2.091,
     "peak_gpu_vram_allocated_gb": 1.409,
-    "latest_system_ram_percent": 81.7
+    "latest_system_ram_percent": 82.1
   },
   "runs": [
     {
@@ -31,17 +31,17 @@
         "nostalgia_score": 7.5
       },
       "ground_truth_scores": {
-        "hype_score": 10.0,
-        "story_score": 4.6,
-        "nostalgia_score": 7.5
+        "hype_score": 5.8,
+        "story_score": 4.4,
+        "nostalgia_score": 3.3
       },
-      "latency_seconds": 7.689,
-      "tokens_per_sec": 5.3,
+      "latency_seconds": 7.877,
+      "tokens_per_sec": 5.2,
       "ram_usage": {
         "process_ram_gb": 2.078,
-        "system_ram_used_gb": 12.86,
+        "system_ram_used_gb": 12.94,
         "system_ram_total_gb": 15.24,
-        "system_ram_percent": 84.3,
+        "system_ram_percent": 84.9,
         "gpu_vram_allocated_gb": 1.409,
         "gpu_vram_reserved_gb": 1.486
       }
@@ -64,17 +64,17 @@
         "nostalgia_score": 8.0
       },
       "ground_truth_scores": {
-        "hype_score": 10.0,
-        "story_score": 4.3,
-        "nostalgia_score": 7.8
+        "hype_score": 7.2,
+        "story_score": 4.4,
+        "nostalgia_score": 5.0
       },
-      "latency_seconds": 5.628,
-      "tokens_per_sec": 7.3,
+      "latency_seconds": 5.923,
+      "tokens_per_sec": 6.9,
       "ram_usage": {
         "process_ram_gb": 2.078,
-        "system_ram_used_gb": 12.32,
+        "system_ram_used_gb": 12.98,
         "system_ram_total_gb": 15.24,
-        "system_ram_percent": 80.8,
+        "system_ram_percent": 85.2,
         "gpu_vram_allocated_gb": 1.409,
         "gpu_vram_reserved_gb": 1.486
       }
@@ -97,17 +97,17 @@
         "nostalgia_score": 6.5
       },
       "ground_truth_scores": {
-        "hype_score": 10.0,
-        "story_score": 4.6,
-        "nostalgia_score": 7.5
+        "hype_score": 7.4,
+        "story_score": 3.9,
+        "nostalgia_score": 4.0
       },
-      "latency_seconds": 5.449,
-      "tokens_per_sec": 7.5,
+      "latency_seconds": 5.576,
+      "tokens_per_sec": 7.4,
       "ram_usage": {
         "process_ram_gb": 2.078,
-        "system_ram_used_gb": 12.38,
+        "system_ram_used_gb": 12.92,
         "system_ram_total_gb": 15.24,
-        "system_ram_percent": 81.2,
+        "system_ram_percent": 84.8,
         "gpu_vram_allocated_gb": 1.409,
         "gpu_vram_reserved_gb": 1.486
       }
@@ -130,17 +130,17 @@
         "nostalgia_score": 7.5
       },
       "ground_truth_scores": {
-        "hype_score": 10.0,
-        "story_score": 4.3,
-        "nostalgia_score": 7.8
+        "hype_score": 6.7,
+        "story_score": 3.9,
+        "nostalgia_score": 7.1
       },
-      "latency_seconds": 5.944,
-      "tokens_per_sec": 6.9,
+      "latency_seconds": 5.425,
+      "tokens_per_sec": 7.6,
       "ram_usage": {
         "process_ram_gb": 2.078,
-        "system_ram_used_gb": 12.4,
+        "system_ram_used_gb": 12.91,
         "system_ram_total_gb": 15.24,
-        "system_ram_percent": 81.3,
+        "system_ram_percent": 84.7,
         "gpu_vram_allocated_gb": 1.409,
         "gpu_vram_reserved_gb": 1.486
       }
@@ -163,17 +163,677 @@
         "nostalgia_score": 6.5
       },
       "ground_truth_scores": {
-        "hype_score": 10.0,
-        "story_score": 5.1,
-        "nostalgia_score": 7.5
+        "hype_score": 5.8,
+        "story_score": 3.9,
+        "nostalgia_score": 4.0
       },
-      "latency_seconds": 5.657,
-      "tokens_per_sec": 7.2,
+      "latency_seconds": 5.536,
+      "tokens_per_sec": 7.4,
       "ram_usage": {
         "process_ram_gb": 2.078,
-        "system_ram_used_gb": 12.46,
+        "system_ram_used_gb": 12.93,
         "system_ram_total_gb": 15.24,
-        "system_ram_percent": 81.7,
+        "system_ram_percent": 84.8,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 70,
+      "game_name": "Half-Life",
+      "genres": "action",
+      "description_snippet": "Named Game of the Year by over 50 publications, Valve's debut title blends action and adventure with award-winning technology to create a frighteningly realistic world where players must think to surv...",
+      "raw_output": "{\n  \"hype_score\": 9.5,\n  \"story_score\": 8.0,\n  \"nostalgia_score\": 7.5\n}",
+      "parsed_json": {
+        "hype_score": 9.5,
+        "story_score": 8.0,
+        "nostalgia_score": 7.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 9.5,
+        "story_score": 8.0,
+        "nostalgia_score": 7.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.8,
+        "story_score": 5.3,
+        "nostalgia_score": 3.3
+      },
+      "latency_seconds": 6.131,
+      "tokens_per_sec": 6.7,
+      "ram_usage": {
+        "process_ram_gb": 2.078,
+        "system_ram_used_gb": 13.03,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 85.5,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 80,
+      "game_name": "Counter-Strike: Condition Zero",
+      "genres": "action",
+      "description_snippet": "With its extensive Tour of Duty campaign, a near-limitless number of skirmish modes, updates and new content for Counter-Strike's award-winning multiplayer game play, plus over 12 bonus single player ...",
+      "raw_output": "{\n  \"hype_score\": 9.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 9.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 9.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.8,
+        "story_score": 4.4,
+        "nostalgia_score": 4.0
+      },
+      "latency_seconds": 5.942,
+      "tokens_per_sec": 6.9,
+      "ram_usage": {
+        "process_ram_gb": 2.078,
+        "system_ram_used_gb": 13.0,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 85.3,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 130,
+      "game_name": "Half-Life: Blue Shift",
+      "genres": "action",
+      "description_snippet": "Made by Gearbox Software and originally released in 2001 as an add-on to Half-Life, Blue Shift is a return to the Black Mesa Research Facility in which you play as Barney Calhoun, the security guard s...",
+      "raw_output": "{\n  \"hype_score\": 7.5,\n  \"story_score\": 6.0,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 7.5,
+        "story_score": 6.0,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 7.5,
+        "story_score": 6.0,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.8,
+        "story_score": 3.9,
+        "nostalgia_score": 4.0
+      },
+      "latency_seconds": 5.618,
+      "tokens_per_sec": 7.3,
+      "ram_usage": {
+        "process_ram_gb": 2.078,
+        "system_ram_used_gb": 12.86,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 84.3,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 220,
+      "game_name": "Half-Life 2",
+      "genres": "action",
+      "description_snippet": "Reawakened from stasis in the occupied metropolis of City 17, Gordon Freeman is joined by Alyx Vance as he leads a desperate human resistance. Experience the landmark first-person shooter packed with ...",
+      "raw_output": "{\n  \"hype_score\": 9.5,\n  \"story_score\": 8.5,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 9.5,
+        "story_score": 8.5,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 9.5,
+        "story_score": 8.5,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 7.4,
+        "story_score": 4.4,
+        "nostalgia_score": 4.6
+      },
+      "latency_seconds": 5.567,
+      "tokens_per_sec": 7.4,
+      "ram_usage": {
+        "process_ram_gb": 2.078,
+        "system_ram_used_gb": 12.69,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.3,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 240,
+      "game_name": "Counter-Strike: Source",
+      "genres": "action",
+      "description_snippet": "Counter-Strike: Source blends Counter-Strike's award-winning teamplay action with the advanced technology of Source\u2122 technology.",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.5,
+        "story_score": 3.8,
+        "nostalgia_score": 3.9
+      },
+      "latency_seconds": 5.655,
+      "tokens_per_sec": 7.3,
+      "ram_usage": {
+        "process_ram_gb": 2.078,
+        "system_ram_used_gb": 12.68,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.2,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 280,
+      "game_name": "Half-Life: Source",
+      "genres": "action",
+      "description_snippet": "Winner of over 50 Game of the Year awards, Half-Life set new standards for action games when it was released in 1998. Half-Life: Source is a digitally remastered version of the critically acclaimed an...",
+      "raw_output": "{\n  \"hype_score\": 9.5,\n  \"story_score\": 8.0,\n  \"nostalgia_score\": 9.0\n}",
+      "parsed_json": {
+        "hype_score": 9.5,
+        "story_score": 8.0,
+        "nostalgia_score": 9.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 9.5,
+        "story_score": 8.0,
+        "nostalgia_score": 9.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 6.7,
+        "story_score": 3.9,
+        "nostalgia_score": 5.0
+      },
+      "latency_seconds": 5.879,
+      "tokens_per_sec": 7.0,
+      "ram_usage": {
+        "process_ram_gb": 2.078,
+        "system_ram_used_gb": 12.78,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.9,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 300,
+      "game_name": "Day of Defeat: Source",
+      "genres": "action",
+      "description_snippet": "Valve's WWII Multiplayer Classic - Now available for Mac.",
+      "raw_output": "{\n  \"hype_score\": 7.5,\n  \"story_score\": 6.0,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 7.5,
+        "story_score": 6.0,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 7.5,
+        "story_score": 6.0,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.0,
+        "story_score": 3.6,
+        "nostalgia_score": 4.9
+      },
+      "latency_seconds": 5.927,
+      "tokens_per_sec": 6.9,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.81,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 84.0,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 320,
+      "game_name": "Half-Life 2: Deathmatch",
+      "genres": "action",
+      "description_snippet": "Fast multiplayer action set in the Half-Life 2 universe! HL2's physics adds a new dimension to deathmatch play. Play straight deathmatch or try Combine vs. Resistance teamplay. Toss a toilet at your f...",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 6.5\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 6.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 6.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 7.7,
+        "story_score": 4.4,
+        "nostalgia_score": 4.6
+      },
+      "latency_seconds": 5.773,
+      "tokens_per_sec": 7.1,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.7,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.3,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 340,
+      "game_name": "Half-Life 2: Lost Coast",
+      "genres": "action",
+      "description_snippet": "Originally planned as a section of the Highway 17 chapter of Half-Life 2, Lost Coast is a playable technology showcase that introduces High Dynamic Range lighting to the Source engine.",
+      "raw_output": "{\n  \"hype_score\": 6.5,\n  \"story_score\": 5.0,\n  \"nostalgia_score\": 7.0\n}",
+      "parsed_json": {
+        "hype_score": 6.5,
+        "story_score": 5.0,
+        "nostalgia_score": 7.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 6.5,
+        "story_score": 5.0,
+        "nostalgia_score": 7.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 7.2,
+        "story_score": 4.8,
+        "nostalgia_score": 4.6
+      },
+      "latency_seconds": 5.53,
+      "tokens_per_sec": 7.4,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.73,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.5,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 360,
+      "game_name": "Half-Life Deathmatch: Source",
+      "genres": "action",
+      "description_snippet": "Half-Life Deathmatch: Source is a recreation of the first multiplayer game set in the Half-Life universe. Features all the classic weapons and most-played maps, now running on the Source engine.",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.8,
+        "story_score": 4.4,
+        "nostalgia_score": 5.0
+      },
+      "latency_seconds": 5.654,
+      "tokens_per_sec": 7.3,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.73,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.5,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 420,
+      "game_name": "Half-Life 2: Episode Two",
+      "genres": "action",
+      "description_snippet": "Half-Life\u00ae 2: Episode Two is the second in a trilogy of new games created by Valve that extends the award-winning and best-selling Half-Life\u00ae adventure. As Dr. Gordon Freeman, you were last seen exiti...",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.5,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.5,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.5,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 6.5,
+        "story_score": 4.4,
+        "nostalgia_score": 4.6
+      },
+      "latency_seconds": 5.994,
+      "tokens_per_sec": 6.8,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.8,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 84.0,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 440,
+      "game_name": "Team Fortress 2",
+      "genres": "action;free to play",
+      "description_snippet": "Nine distinct classes provide a broad range of tactical abilities and personalities. Constantly updated with new game modes, maps, equipment and, most importantly, hats!",
+      "raw_output": "{\n  \"hype_score\": 9.5,\n  \"story_score\": 7.5,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 9.5,
+        "story_score": 7.5,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 9.5,
+        "story_score": 7.5,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 6.5,
+        "story_score": 3.4,
+        "nostalgia_score": 3.9
+      },
+      "latency_seconds": 5.738,
+      "tokens_per_sec": 7.1,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.78,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.8,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 500,
+      "game_name": "Left 4 Dead",
+      "genres": "action",
+      "description_snippet": "From Valve (the creators of Counter-Strike, Half-Life and more) comes Left 4 Dead, a co-op action horror game for the PC and Xbox 360 that casts up to four players in an epic struggle for survival aga...",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 7.5\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 7.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 7.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 7.4,
+        "story_score": 4.9,
+        "nostalgia_score": 4.6
+      },
+      "latency_seconds": 5.79,
+      "tokens_per_sec": 7.1,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.7,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.3,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 550,
+      "game_name": "Left 4 Dead 2",
+      "genres": "action",
+      "description_snippet": "Set in the zombie apocalypse, Left 4 Dead 2 (L4D2) is the highly anticipated sequel to the award-winning Left 4 Dead, the #1 co-op game of 2008. This co-operative action horror FPS takes you and your ...",
+      "raw_output": "{\n  \"hype_score\": 9.5,\n  \"story_score\": 8.0,\n  \"nostalgia_score\": 8.5\n}",
+      "parsed_json": {
+        "hype_score": 9.5,
+        "story_score": 8.0,
+        "nostalgia_score": 8.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 9.5,
+        "story_score": 8.0,
+        "nostalgia_score": 8.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 7.4,
+        "story_score": 4.4,
+        "nostalgia_score": 5.7
+      },
+      "latency_seconds": 5.711,
+      "tokens_per_sec": 7.2,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.71,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.4,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 620,
+      "game_name": "Portal 2",
+      "genres": "action;adventure",
+      "description_snippet": "The \"Perpetual Testing Initiative\" has been expanded to allow you to design co-op puzzles for you and your friends!",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 6.5\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 6.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 6.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 9.1,
+        "story_score": 5.6,
+        "nostalgia_score": 5.0
+      },
+      "latency_seconds": 5.706,
+      "tokens_per_sec": 7.2,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.71,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.4,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 1200,
+      "game_name": "Red Orchestra: Ostfront 41-45",
+      "genres": "action",
+      "description_snippet": "Fight in the theatre of war that changed the world forever. Battle alongside your compatriots on some of the most inhospitable environments of the Eastern Front in Red Orchestra: Ostfront 41-45. Red O...",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 6.5\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 6.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 6.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.8,
+        "story_score": 4.4,
+        "nostalgia_score": 3.3
+      },
+      "latency_seconds": 5.763,
+      "tokens_per_sec": 7.1,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.77,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 83.8,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 1250,
+      "game_name": "Killing Floor",
+      "genres": "action",
+      "description_snippet": "6-player co-op survival horror at its finest! Free updates, free special events and a ridiculous amount of fun!",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 6.0,\n  \"nostalgia_score\": 5.5\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 6.0,
+        "nostalgia_score": 5.5
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 6.0,
+        "nostalgia_score": 5.5
+      },
+      "ground_truth_scores": {
+        "hype_score": 7.7,
+        "story_score": 4.4,
+        "nostalgia_score": 4.0
+      },
+      "latency_seconds": 5.784,
+      "tokens_per_sec": 7.1,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.86,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 84.3,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 1300,
+      "game_name": "SiN Episodes: Emergence",
+      "genres": "action",
+      "description_snippet": "You are John Blade, commander of HardCorps, an elite security force dedicated to protecting the people of Freeport City. Four years have passed since your first battle with Elexis Sinclaire, a beautif...",
+      "raw_output": "{\n  \"hype_score\": 7.5,\n  \"story_score\": 6.5,\n  \"nostalgia_score\": 5.0\n}",
+      "parsed_json": {
+        "hype_score": 7.5,
+        "story_score": 6.5,
+        "nostalgia_score": 5.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 7.5,
+        "story_score": 6.5,
+        "nostalgia_score": 5.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 5.8,
+        "story_score": 3.9,
+        "nostalgia_score": 5.0
+      },
+      "latency_seconds": 5.909,
+      "tokens_per_sec": 6.9,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.64,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 82.9,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 1510,
+      "game_name": "Uplink",
+      "genres": "indie;strategy",
+      "description_snippet": "Uplink lets you play as a freelance hacker tackling risky contracts for corporations. Break into systems, steal data, sabotage rivals, and upgrade your gear. Support factions or go rogue in this immer...",
+      "raw_output": "{\n  \"hype_score\": 7.5,\n  \"story_score\": 6.5,\n  \"nostalgia_score\": 5.0\n}",
+      "parsed_json": {
+        "hype_score": 7.5,
+        "story_score": 6.5,
+        "nostalgia_score": 5.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 7.5,
+        "story_score": 6.5,
+        "nostalgia_score": 5.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 6.4,
+        "story_score": 4.8,
+        "nostalgia_score": 4.4
+      },
+      "latency_seconds": 5.92,
+      "tokens_per_sec": 6.9,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.51,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 82.1,
+        "gpu_vram_allocated_gb": 1.409,
+        "gpu_vram_reserved_gb": 1.486
+      }
+    },
+    {
+      "appid": 1530,
+      "game_name": "Multiwinia",
+      "genres": "indie",
+      "description_snippet": "Multiwinia is a fast-paced, retro-inspired RTS that blends arcade action with strategic depth. Command armies of Multiwinians in multiplayer battles across vibrant, nostalgic environments. With simple...",
+      "raw_output": "{\n  \"hype_score\": 8.5,\n  \"story_score\": 7.0,\n  \"nostalgia_score\": 8.0\n}",
+      "parsed_json": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "is_valid_json": true,
+      "scores": {
+        "hype_score": 8.5,
+        "story_score": 7.0,
+        "nostalgia_score": 8.0
+      },
+      "ground_truth_scores": {
+        "hype_score": 9.9,
+        "story_score": 3.6,
+        "nostalgia_score": 7.7
+      },
+      "latency_seconds": 5.561,
+      "tokens_per_sec": 7.4,
+      "ram_usage": {
+        "process_ram_gb": 2.091,
+        "system_ram_used_gb": 12.51,
+        "system_ram_total_gb": 15.24,
+        "system_ram_percent": 82.1,
         "gpu_vram_allocated_gb": 1.409,
         "gpu_vram_reserved_gb": 1.486
       }

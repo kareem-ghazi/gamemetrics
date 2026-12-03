@@ -1,8 +1,7 @@
 import os
-import re
 import json
 import time
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, Tuple
 import pandas as pd
 import torch
 from dotenv import load_dotenv
@@ -15,7 +14,6 @@ from inference_baseline import (
     DEFAULT_DATA_DIR,
     extract_json_payload,
     validate_vibe_scores,
-    get_current_ram_usage,
     load_cleaned_data,
 )
 
@@ -71,9 +69,7 @@ def build_zero_shot_prompt(tokenizer, title: str, genres: str, desc: str) -> str
         {"role": "system", "content": system},
         {"role": "user", "content": user}
     ]
-    if hasattr(tokenizer, "apply_chat_template"):
-        return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-    return f"{system}\n\nUser:\n{user}\n\nAssistant:"
+    return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 
 
 def build_few_shot_prompt(tokenizer, title: str, genres: str, desc: str) -> str:
@@ -106,14 +102,7 @@ def build_few_shot_prompt(tokenizer, title: str, genres: str, desc: str) -> str:
         {"role": "assistant", "content": example2_assistant},
         {"role": "user", "content": current_user}
     ]
-    if hasattr(tokenizer, "apply_chat_template"):
-        return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-    return (
-        f"{system}\n\n"
-        f"Example 1:\n{example1_user}\n{example1_assistant}\n\n"
-        f"Example 2:\n{example2_user}\n{example2_assistant}\n\n"
-        f"Task:\n{current_user}\n\nAssistant:"
-    )
+    return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 
 
 def build_cot_prompt(tokenizer, title: str, genres: str, desc: str) -> str:
@@ -154,13 +143,7 @@ def build_cot_prompt(tokenizer, title: str, genres: str, desc: str) -> str:
         {"role": "assistant", "content": example_assistant},
         {"role": "user", "content": current_user}
     ]
-    if hasattr(tokenizer, "apply_chat_template"):
-        return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-    return (
-        f"{system}\n\n"
-        f"Example:\nUser: {example_user}\nAssistant:\n{example_assistant}\n\n"
-        f"User: {current_user}\nAssistant:"
-    )
+    return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 
 
 class PromptingBaselineEvaluator:
@@ -171,17 +154,12 @@ class PromptingBaselineEvaluator:
     def __init__(self, model_id: str = "Qwen/Qwen3.5-0.8B"):
         self.model_id = model_id
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.hf_token = os.getenv("HF_TOKEN") or None
-
-        print(f"Loading model '{model_id}' on '{self.device}' for Prompting Baseline Evaluation...")
-        self.tokenizer = AutoTokenizer.from_pretrained(model_id, token=self.hf_token)
-        
+        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
         dtype = torch.float16 if self.device == "cuda" else torch.float32
         self.model = AutoModelForCausalLM.from_pretrained(
             model_id,
             dtype=dtype,
             device_map="auto" if self.device == "cuda" else None,
-            token=self.hf_token
         )
         if self.device != "cuda":
             self.model.to(self.device)
@@ -215,7 +193,7 @@ class PromptingBaselineEvaluator:
             "latency": latency
         }
 
-    def run_benchmark(self, benchmark_games: List[Dict[str, str]]) -> Dict[str, Any]:
+    def run_benchmark(self, benchmark_games: list[Dict[str, str]]) -> Dict[str, Any]:
         strategies = [
             (PromptStrategy.ZERO_SHOT, build_zero_shot_prompt, 100),
             (PromptStrategy.FEW_SHOT, build_few_shot_prompt, 100),
@@ -270,7 +248,7 @@ class PromptingBaselineEvaluator:
 
 def run_prompting_baseline(
     model_id: str = "Qwen/Qwen3.5-0.8B",
-    num_samples: int = 3,
+    num_samples: int = 25,
     data_dir: str = DEFAULT_DATA_DIR,
     output_path: str = DEFAULT_OUTPUT_PATH
 ):

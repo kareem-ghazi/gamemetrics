@@ -23,7 +23,6 @@ from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-import database
 from database import (
     init_db, list_private_games, get_private_game,
     create_private_game, update_private_game,
@@ -91,24 +90,15 @@ def build_vibe_prompt(game_name: str, genres: str, description: str) -> str:
         f"Genres: {genres}\n"
         f"Description:\n{description.strip()[:1200]}"
     )
-    if state.llm_tokenizer is not None and hasattr(state.llm_tokenizer, "apply_chat_template"):
-        messages = [
-            {"role": "system", "content": system_inst},
-            {"role": "user", "content": user_content},
-        ]
-        try:
-            return state.llm_tokenizer.apply_chat_template(
-                messages,
-                tokenize=False,
-                add_generation_prompt=True,
-                enable_thinking=False,
-            )
-        except TypeError:
-            pass
-    return (
-        f"<|im_start|>system\n{system_inst}<|im_end|>\n"
-        f"<|im_start|>user\n{user_content}<|im_end|>\n"
-        f"<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    messages = [
+        {"role": "system", "content": system_inst},
+        {"role": "user", "content": user_content},
+    ]
+    return state.llm_tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+        enable_thinking=False,
     )
 
 
@@ -193,28 +183,11 @@ def load_all_cleaned_splits() -> pd.DataFrame:
 
     for split in ["train", "valid", "test"]:
         split_dir = os.path.join(data_root, split)
-        games_csv = os.path.join(split_dir, "games.csv")
-        desc_csv = os.path.join(split_dir, "games_descriptions.csv")
-
-        if os.path.exists(games_csv):
-            df_g = pd.read_csv(games_csv)
-            cols_to_use = [c for c in essential_cols if c in df_g.columns]
-            df_g_filtered = df_g[cols_to_use].copy()
-            df_g_filtered["split"] = split
-
-            if os.path.exists(desc_csv):
-                df_d = pd.read_csv(desc_csv, usecols=["appid", "short_description", "clean_description"])
-                desc_subset = df_d.drop_duplicates(subset=["appid"])
-                df_merged = pd.merge(df_g_filtered, desc_subset, on="appid", how="left")
-            else:
-                df_merged = df_g_filtered
-                df_merged["short_description"] = ""
-                df_merged["clean_description"] = ""
-
-            splits_data.append(df_merged)
-
-    if not splits_data:
-        raise FileNotFoundError(f"Could not find cleaned dataset splits in '{data_root}'.")
+        df_g = pd.read_csv(os.path.join(split_dir, "games.csv"), usecols=essential_cols)
+        df_g["split"] = split
+        df_d = pd.read_csv(os.path.join(split_dir, "games_descriptions.csv"), usecols=["appid", "short_description", "clean_description"])
+        df_merged = pd.merge(df_g, df_d.drop_duplicates(subset=["appid"]), on="appid", how="left")
+        splits_data.append(df_merged)
 
     master_df = pd.concat(splits_data, ignore_index=True)
     master_df = master_df.drop_duplicates(subset=["appid"]).sort_values(by="appid").reset_index(drop=True)
@@ -240,23 +213,17 @@ def load_all_cleaned_splits() -> pd.DataFrame:
 def initialize_ml_models():
     """Loads XGBoost classifier, feature transformer, and price scaler."""
     models_dir = os.path.join(PROJECT_ROOT, "saved_models", "ml_models")
-    xgb_path = os.path.join(models_dir, "xgboost_hit_predictor.pkl")
-    scaler_path = os.path.join(models_dir, "price_scaler.pkl")
 
-    if not os.path.exists(xgb_path):
-        raise FileNotFoundError(f"XGBoost artifact not found at '{xgb_path}'.")
-
-    with open(xgb_path, "rb") as f:
+    with open(os.path.join(models_dir, "xgboost_hit_predictor.pkl"), "rb") as f:
         artifact = pickle.load(f)
 
     state.xgb_model = artifact["model"]
     state.feature_transformer = artifact["transformer"]
     state.training_features = artifact["training_features"]
-    state.model_metrics = artifact.get("metrics", {}) or {}
+    state.model_metrics = artifact.get("metrics", {})
 
-    if os.path.exists(scaler_path):
-        with open(scaler_path, "rb") as f:
-            state.price_scaler = pickle.load(f)
+    with open(os.path.join(models_dir, "price_scaler.pkl"), "rb") as f:
+        state.price_scaler = pickle.load(f)
 
     print(
         f"Loaded 3-class XGBoost classifier ({len(state.training_features)} features, "
@@ -273,22 +240,18 @@ def initialize_llm():
         state.llm_status = "fallback"
         return
 
-    hf_token = os.getenv("HF_TOKEN") or None
     state.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     try:
         from transformers import AutoTokenizer, AutoModelForCausalLM
         from peft import PeftModel
 
-        print(f"Loading LoRA tokenizer from '{adapter_dir}'...")
-        state.llm_tokenizer = AutoTokenizer.from_pretrained(adapter_dir, token=hf_token)
+        state.llm_tokenizer = AutoTokenizer.from_pretrained(adapter_dir)
         if state.llm_tokenizer.pad_token is None:
             state.llm_tokenizer.pad_token = state.llm_tokenizer.eos_token
         state.llm_tokenizer.padding_side = "left"
 
         base_model_id = "Qwen/Qwen3.5-0.8B"
-        print(f"Loading base LLM '{base_model_id}' on {state.device}...")
-
         if state.device == "cuda":
             cc_major = torch.cuda.get_device_capability(0)[0]
             model_dtype = torch.bfloat16 if (cc_major >= 8 and torch.cuda.is_bf16_supported()) else torch.float16
@@ -298,10 +261,8 @@ def initialize_llm():
         base_model = AutoModelForCausalLM.from_pretrained(
             base_model_id,
             dtype=model_dtype,
-            token=hf_token
         ).to(state.device)
 
-        print(f"Attaching fine-tuned LoRA adapter from '{adapter_dir}'...")
         state.llm_model = PeftModel.from_pretrained(base_model, adapter_dir)
         state.llm_model.eval()
         state.llm_status = "ready"
@@ -632,18 +593,10 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     }
     sample_df = pd.DataFrame([sample_dict])
 
-    # 4. Transform features to match exact trained feature schema
-    try:
-        transformed_df = state.feature_transformer.transform(sample_df)
-        X = transformed_df[state.training_features]
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Feature transformation error: {str(e)}")
-
-    # 5. Execute Direct 3-Class XGBoost Prediction (Flop=0, Mixed=1, Hit=2)
-    try:
-        probs = state.xgb_model.predict_proba(X)[0]
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Model prediction error: {str(e)}")
+    # 4. Transform features & predict 3-class probabilities
+    transformed_df = state.feature_transformer.transform(sample_df)
+    X = transformed_df[state.training_features]
+    probs = state.xgb_model.predict_proba(X)[0]
 
     pred_idx = int(np.argmax(probs))
     pred_val = XGB_TARGET_TO_IS_HIT[pred_idx]
@@ -782,7 +735,7 @@ def list_dataset_games(
     query: Optional[str] = Query(None, description="Search keyword in title, developer, or publisher"),
     genre: Optional[str] = Query(None, description="Filter by genre"),
     rating_text: Optional[str] = Query(None, description="Filter by Steam rating text"),
-    is_hit: Optional[int] = Query(None, ge=-1, le=1, description="Filter by Clear Hit (1), Clear Flop (0), or Borderline (-1)"),
+    is_hit: Optional[int] = Query(None, ge=-1, le=1, description="Filter by Hit (1), Flop (0), or Mixed (-1)"),
     split: Optional[str] = Query(None, description="Filter by split (all, train, valid, test)"),
     price_bracket: Optional[str] = Query(None, description="Filter by price tier (free, budget, mid, premium)"),
     sort_by: Optional[str] = Query("reviews_desc", description="Sort field and direction")
@@ -844,31 +797,22 @@ def list_dataset_games(
         elif pb == "premium":
             df = df[df["price"] >= 30.0]
 
-    # 7. Server-side sorting across entire dataset
-    if sort_by:
-        sb = sort_by.strip().lower()
-        if sb == "reviews_desc":
-            df = df.sort_values(by=["total_reviews", "approval_rate"], ascending=[False, False])
-        elif sb == "reviews_asc":
-            df = df.sort_values(by=["total_reviews", "approval_rate"], ascending=[True, False])
-        elif sb == "approval_desc":
-            df = df.sort_values(by=["approval_rate", "total_reviews"], ascending=[False, False])
-        elif sb == "approval_asc":
-            df = df.sort_values(by=["approval_rate", "total_reviews"], ascending=[True, False])
-        elif sb == "price_desc":
-            df = df.sort_values(by=["price", "total_reviews"], ascending=[False, False])
-        elif sb == "price_asc":
-            df = df.sort_values(by=["price", "total_reviews"], ascending=[True, False])
-        elif sb == "hype_desc":
-            df = df.sort_values(by=["hype_score", "total_reviews"], ascending=[False, False])
-        elif sb == "story_desc":
-            df = df.sort_values(by=["story_score", "total_reviews"], ascending=[False, False])
-        elif sb == "nostalgia_desc":
-            df = df.sort_values(by=["nostalgia_score", "total_reviews"], ascending=[False, False])
-        elif sb == "appid_asc":
-            df = df.sort_values(by="appid", ascending=True)
-        elif sb == "appid_desc":
-            df = df.sort_values(by="appid", ascending=False)
+    sort_map = {
+        "reviews_desc": (["total_reviews", "approval_rate"], [False, False]),
+        "reviews_asc": (["total_reviews", "approval_rate"], [True, False]),
+        "approval_desc": (["approval_rate", "total_reviews"], [False, False]),
+        "approval_asc": (["approval_rate", "total_reviews"], [True, False]),
+        "price_desc": (["price", "total_reviews"], [False, False]),
+        "price_asc": (["price", "total_reviews"], [True, False]),
+        "hype_desc": (["hype_score", "total_reviews"], [False, False]),
+        "story_desc": (["story_score", "total_reviews"], [False, False]),
+        "nostalgia_desc": (["nostalgia_score", "total_reviews"], [False, False]),
+        "appid_asc": ("appid", True),
+        "appid_desc": ("appid", False),
+    }
+    if sort_by and sort_by.strip().lower() in sort_map:
+        by_cols, asc = sort_map[sort_by.strip().lower()]
+        df = df.sort_values(by=by_cols, ascending=asc)
 
     total_count = len(df)
     page_items = df.iloc[skip:skip + limit]
@@ -905,9 +849,9 @@ def get_metadata():
     
     split_counts = {
         "all": int(len(state.dataset_df)),
-        "train": int((state.dataset_df["split"] == "train").sum()) if "split" in state.dataset_df.columns else 0,
-        "valid": int((state.dataset_df["split"] == "valid").sum()) if "split" in state.dataset_df.columns else 0,
-        "test": int((state.dataset_df["split"] == "test").sum()) if "split" in state.dataset_df.columns else 0
+        "train": int((state.dataset_df["split"] == "train").sum()),
+        "valid": int((state.dataset_df["split"] == "valid").sum()),
+        "test": int((state.dataset_df["split"] == "test").sum()),
     }
     tier_counts = {
         "hit": int((state.dataset_df["is_hit"] == 1).sum()),

@@ -284,7 +284,7 @@ export default function PrivateProjectsCollection({
             const pred = predictionsByGameId[g.id] || g.latest_prediction;
             const isGameAnalyzing = Boolean(analyzingGameIds[g.id]);
             const isHit = pred ? pred.is_hit === 1 : null;
-            const hitProbPct = pred ? ((pred.confidence_score ?? pred.hit_probability) * 100).toFixed(0) : null;
+            const hitProbPct = pred ? (pred.confidence_score * 100).toFixed(0) : null;
             const vibe = pred?.vibe_scores;
 
             // Platform support detection
