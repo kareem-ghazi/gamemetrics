@@ -3,7 +3,6 @@ import re
 import json
 import time
 import psutil
-import argparse
 from typing import Dict, Any, Optional, Tuple, List
 import pandas as pd
 import torch
@@ -11,76 +10,32 @@ from dotenv import load_dotenv
 from transformers import AutoTokenizer, AutoModelForCausalLM
 import logging
 
-load_dotenv()
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PARENT_DIR = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
+DEFAULT_DATA_DIR = os.path.join(PARENT_DIR, "cleaned_data")
+DEFAULT_OUTPUT_PATH = os.path.join(CURRENT_DIR, "baseline_results", "inference_baseline_results.json")
+
+load_dotenv(os.path.join(PARENT_DIR, ".env"))
 logging.getLogger("transformers").setLevel(logging.ERROR)
-
-def resolve_data_dir(data_dir: str = "cleaned_data") -> str:
-    """
-    Resolves data_dir path whether executed from workspace root or llm-pipeline/ subfolder.
-    """
-    if os.path.exists(data_dir):
-        return data_dir
-    parent_candidate = os.path.join("..", data_dir)
-    if os.path.exists(parent_candidate):
-        return parent_candidate
-    return data_dir
-
-
-def resolve_output_path(output_path: str) -> str:
-    """
-    Resolves output path so baseline results are placed accurately without duplicate folders.
-    """
-    if os.path.basename(os.getcwd()) == "llm-pipeline" and output_path.startswith("llm-pipeline/"):
-        return output_path[len("llm-pipeline/"):]
-    return output_path
 
 
 def load_cleaned_data(
-    data_dir: str = "cleaned_data",
+    data_dir: str = DEFAULT_DATA_DIR,
     splits: Optional[List[str]] = None
 ) -> pd.DataFrame:
-    """
-    Loads games and their descriptions from the cleaned_data folder architecture:
-    cleaned_data/train/, cleaned_data/valid/, cleaned_data/test/,
-    each containing games.csv and games_descriptions.csv.
-    Merges on 'appid'.
-    """
-    resolved_dir = resolve_data_dir(data_dir)
+    """Loads games and descriptions from cleaned_data/<split>/ and merges on appid."""
     if splits is None:
         splits = ["train", "valid", "test"]
 
     dfs = []
     for split in splits:
-        games_path = os.path.join(resolved_dir, split, "games.csv")
-        desc_path = os.path.join(resolved_dir, split, "games_descriptions.csv")
+        df_g = pd.read_csv(os.path.join(data_dir, split, "games.csv"))
+        df_d = pd.read_csv(os.path.join(data_dir, split, "games_descriptions.csv"))
+        merged = pd.merge(df_g, df_d, on="appid", how="inner")
+        merged["split"] = split
+        dfs.append(merged)
 
-        if os.path.exists(games_path) and os.path.exists(desc_path):
-            df_g = pd.read_csv(games_path)
-            df_d = pd.read_csv(desc_path)
-            merged = pd.merge(df_g, df_d, on="appid", how="inner")
-            merged["split"] = split
-            dfs.append(merged)
-        elif os.path.exists(games_path):
-            df_g = pd.read_csv(games_path)
-            df_g["split"] = split
-            dfs.append(df_g)
-        elif os.path.exists(os.path.join(resolved_dir, f"{split}.csv")):
-            # Fallback for legacy single-file splits
-            df_legacy = pd.read_csv(os.path.join(resolved_dir, f"{split}.csv"))
-            df_legacy["split"] = split
-            dfs.append(df_legacy)
-
-    if dfs:
-        combined = pd.concat(dfs, ignore_index=True)
-        # Ensure clean_description exists
-        if "clean_description" not in combined.columns and "short_description" in combined.columns:
-            combined["clean_description"] = combined["short_description"]
-        return combined
-
-    raise FileNotFoundError(
-        f"Could not find valid dataset splits in '{data_dir}' (resolved as '{resolved_dir}'). "
-        "Expected folders: train/, valid/, test/ each containing games.csv and games_descriptions.csv."
-    )
+    return pd.concat(dfs, ignore_index=True)
 
 
 def get_current_ram_usage() -> Dict[str, Any]:
@@ -278,19 +233,16 @@ class SteamLLMInferenceBaseline:
 def run_inference_baseline(
     model_id: str = "Qwen/Qwen3.5-0.8B",
     num_samples: int = 5,
-    data_dir: str = "cleaned_data",
-    output_path: str = "llm-pipeline/baseline_results/inference_baseline_results.json"
+    data_dir: str = DEFAULT_DATA_DIR,
+    output_path: str = DEFAULT_OUTPUT_PATH
 ) -> Dict[str, Any]:
     print(f"\n=======================================================")
-    print(f"   Steam Hit Predictor: LLM Inference Baseline        ")
+    print(f"   GameMetrics: LLM Inference Baseline                 ")
     print(f"   Model: {model_id}                                   ")
     print(f"=======================================================\n")
 
-    resolved_data_dir = resolve_data_dir(data_dir)
-    resolved_output_path = resolve_output_path(output_path)
-
-    print(f"Loading cleaned dataset from: '{resolved_data_dir}'...")
-    df_games = load_cleaned_data(data_dir=resolved_data_dir)
+    print(f"Loading cleaned dataset from: '{data_dir}'...")
+    df_games = load_cleaned_data(data_dir=data_dir)
     print(f"Loaded {len(df_games):,} games with cleaned descriptions.")
 
     baseline = SteamLLMInferenceBaseline(model_id=model_id)
@@ -373,11 +325,11 @@ def run_inference_baseline(
         "runs": runs
     }
 
-    if resolved_output_path:
-        os.makedirs(os.path.dirname(resolved_output_path), exist_ok=True)
-        with open(resolved_output_path, "w") as f:
+    if output_path:
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        with open(output_path, "w") as f:
             json.dump(summary_results, f, indent=2)
-        print(f"\nSaved inference baseline results JSON to: {resolved_output_path}")
+        print(f"\nSaved inference baseline results JSON to: {output_path}")
 
     print("\n=======================================================")
     print(f"Inference Baseline completed! Validity Rate: {summary_results['validity_rate']}% | Avg Latency: {summary_results['avg_latency_sec']}s")
@@ -386,16 +338,4 @@ def run_inference_baseline(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Steam Hit Predictor - LLM Inference Baseline")
-    parser.add_argument("--model_id", type=str, default="Qwen/Qwen3.5-0.8B", help="Hugging Face Model ID")
-    parser.add_argument("--num_samples", type=int, default=5, help="Number of qualitative sample games to evaluate")
-    parser.add_argument("--data_dir", type=str, default="cleaned_data", help="Path to cleaned_data directory")
-    parser.add_argument("--output_path", type=str, default="llm-pipeline/baseline_results/inference_baseline_results.json", help="Output JSON path")
-    args = parser.parse_args()
-
-    run_inference_baseline(
-        model_id=args.model_id,
-        num_samples=args.num_samples,
-        data_dir=args.data_dir,
-        output_path=args.output_path
-    )
+    run_inference_baseline()

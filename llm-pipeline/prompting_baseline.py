@@ -2,7 +2,6 @@ import os
 import re
 import json
 import time
-import argparse
 from typing import Dict, Any, List, Optional, Tuple
 import pandas as pd
 import torch
@@ -11,15 +10,17 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 import logging
 
 from inference_baseline import (
+    CURRENT_DIR,
+    PARENT_DIR,
+    DEFAULT_DATA_DIR,
     extract_json_payload,
     validate_vibe_scores,
     get_current_ram_usage,
     load_cleaned_data,
-    resolve_data_dir,
-    resolve_output_path
 )
 
-load_dotenv()
+DEFAULT_OUTPUT_PATH = os.path.join(CURRENT_DIR, "baseline_results", "prompting_baseline_results.json")
+load_dotenv(os.path.join(PARENT_DIR, ".env"))
 logging.getLogger("transformers").setLevel(logging.ERROR)
 
 class PromptStrategy:
@@ -269,15 +270,12 @@ class PromptingBaselineEvaluator:
 
 def run_prompting_baseline(
     model_id: str = "Qwen/Qwen3.5-0.8B",
-    num_samples: int = 5,
-    data_dir: str = "cleaned_data",
-    output_path: str = "llm-pipeline/baseline_results/prompting_baseline_results.json"
+    num_samples: int = 3,
+    data_dir: str = DEFAULT_DATA_DIR,
+    output_path: str = DEFAULT_OUTPUT_PATH
 ):
-    resolved_data_dir = resolve_data_dir(data_dir)
-    resolved_output_path = resolve_output_path(output_path)
-
-    print(f"Loading benchmark games from Steam cleaned dataset at '{resolved_data_dir}'...")
-    merged = load_cleaned_data(data_dir=resolved_data_dir)
+    print(f"Loading benchmark games from '{data_dir}'...")
+    merged = load_cleaned_data(data_dir=data_dir)
     print(f"Total games loaded: {len(merged):,}")
 
     # Pick sample games across genres
@@ -320,23 +318,11 @@ def run_prompting_baseline(
         print(f"{strat:<18} | {data['validity_rate']}% ({data['valid_json_count']}/{data['total_samples']}) | {data['accuracy_rate']}% | {data['mean_absolute_error']} | {data['avg_latency_sec']}s")
     print("=========================================================================================\n")
 
-    os.makedirs(os.path.dirname(resolved_output_path), exist_ok=True)
-    with open(resolved_output_path, "w") as f:
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w") as f:
         json.dump(benchmark_results, f, indent=2)
-    print(f"Results recorded to: {resolved_output_path}")
+    print(f"Results recorded to: {output_path}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Steam Hit Predictor - Prompting Baseline Evaluation")
-    parser.add_argument("--model_id", type=str, default="Qwen/Qwen3.5-0.8B", help="Hugging Face Model ID")
-    parser.add_argument("--num_samples", type=int, default=3, help="Number of qualitative sample games to evaluate")
-    parser.add_argument("--data_dir", type=str, default="cleaned_data", help="Path to cleaned_data directory")
-    parser.add_argument("--output_path", type=str, default="llm-pipeline/baseline_results/prompting_baseline_results.json", help="Output path")
-    args = parser.parse_args()
-
-    run_prompting_baseline(
-        model_id=args.model_id,
-        num_samples=args.num_samples,
-        data_dir=args.data_dir,
-        output_path=args.output_path
-    )
+    run_prompting_baseline()

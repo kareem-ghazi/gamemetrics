@@ -14,7 +14,7 @@ export default function LoginPage({ onLogin, onCancel }) {
       provider: 'credentials',
       avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${finalUsername}`
     };
-    localStorage.setItem('steam_hit_user', JSON.stringify(userObj));
+    localStorage.setItem('gamemetrics_user', JSON.stringify(userObj));
     onLogin(userObj);
   };
 
@@ -25,7 +25,7 @@ export default function LoginPage({ onLogin, onCancel }) {
       provider: provider,
       avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${provider}_${defaultName}`
     };
-    localStorage.setItem('steam_hit_user', JSON.stringify(userObj));
+    localStorage.setItem('gamemetrics_user', JSON.stringify(userObj));
     onLogin(userObj);
   };
 

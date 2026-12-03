@@ -1,6 +1,6 @@
-# Steam Hit Predictor
+# GameMetrics
 
-**Act as an expert Full-Stack Machine Learning Engineer.** Your goal is to guide me through building the "Steam Hit Predictor," a hybrid AI web application, step-by-step.
+**Act as an expert Full-Stack Machine Learning Engineer.** Your goal is to guide me through building "GameMetrics," a hybrid AI web application, step-by-step.
 
 ## Core Project Requirements
 
@@ -16,7 +16,7 @@ Here is the architecture and directory structure we are building towards.
 **Directory Structure:**
 
 ```text
-steam-hit-predictor/
+GameMetrics/
 ├── Dockerfile                   # Docker containerization definition
 ├── requirements.txt             # Pinned project dependencies
 ├── raw_data/                    # Raw multi-dataset folder & modular attribute files
@@ -35,13 +35,13 @@ steam-hit-predictor/
 │   └── crainbramp_steam_dataset_2025/ # Kaggle 2025 analytics (CSV-only package)
 ├── cleaned_data/                # Cleaned & stratified three-folder dataset architecture (strictly sorted by appid)
 │   ├── train/                   # 80% train split
-│   │   ├── games.csv            # 22,248 rows, 412 cols (393 numeric XGBoost features, target is_hit at end)
+│   │   ├── games.csv            # 22,248 rows, 427 cols (408 numeric XGBoost features, target is_hit at end)
 │   │   └── games_descriptions.csv # 22,248 rows, 5 cols (appid, short, about, detailed, clean_description)
 │   ├── valid/                   # 10% validation split
-│   │   ├── games.csv            # 2,781 rows, 412 cols (393 numeric XGBoost features)
+│   │   ├── games.csv            # 2,781 rows, 427 cols (408 numeric XGBoost features)
 │   │   └── games_descriptions.csv # 2,781 rows, 5 cols
 │   └── test/                    # 10% test split
-│       ├── games.csv            # 2,781 rows, 412 cols (393 numeric XGBoost features)
+│       ├── games.csv            # 2,781 rows, 427 cols (408 numeric XGBoost features)
 │       └── games_descriptions.csv # 2,781 rows, 5 cols
 ├── saved_models/                # Stores resulting model files
 │   ├── ml_models/               # XGBoost numeric .pkl, price_scaler.pkl (MinMaxScaler), & feature_transformer.pkl
@@ -57,12 +57,12 @@ steam-hit-predictor/
 │   ├── lora_training.py         # Standard FP16/BF16 LoRA fine-tuning (multi-GPU DDP & local)
 │   └── gamemetrics_lora_kaggle.ipynb # Standalone Kaggle 2x T4 GPU DDP LoRA training notebook (auto-loads Kaggle dataset)
 ├── ml-pipeline/                 # Modular, refactored machine learning pipeline
-│   ├── config.py                # 3-class target thresholds (>=0.80 Hit, <0.60 Flop, 0.60-0.80 Mixed), class maps, FX rates & helpers
-│   ├── cleaner.py               # Raw attribute ingestion, HTML cleaning, USD conversion & data filtering
-│   ├── feature_transformer.py   # Multi-label & unsupervised multi-view TF-IDF/SVD transformer (no OOF target encodings)
-│   ├── data_prep.py             # Pipeline orchestrator (3-class labeling {1, -1, 0}, ordered DataFrame assembly, 80/10/10 split)
-│   ├── generate_vibe_scores.py  # Leak-free pre-release vibe scorer (boundary regexes + pitch craft)
-│   └── xgboost_train.py         # Regularized numeric 3-class XGBoost classifier training & evaluation
+│   ├── config.py                # Constants-only config (thresholds, FX rates, INVALID_TOKENS)
+│   ├── cleaner.py               # Raw attribute ingestion, HTML cleaning, token parsing, USD conversion & filtering
+│   ├── feature_transformer.py   # Multi-label, 5-fold OOF Bayesian TE & multi-view TF-IDF/SVD transformer
+│   ├── data_prep.py             # Pipeline orchestrator (3-tier labeling {1, -1, 0}, rating tiers, 80/10/10 split)
+│   ├── generate_vibe_scores.py  # Pre-release vibe scorer (boundary regexes + pitch craft)
+│   └── xgboost_train.py         # Regularized numeric XGBoost classifier training & 3-tier confidence evaluation
 ├── backend/                     
 │   ├── main.py                  
 │   └── requirements.txt         
@@ -118,8 +118,8 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 * [x] Engineer `approval_rate`: (Positive Ratings / Total Reviews), `rating_text` Steam tiers, and 3-class target `is_hit` (`1` = Hit >= 0.80 [15,552 games, 55.9%], `0` = Flop < 0.60 [3,525 games, 12.7%], `-1` = Mixed 0.60–0.80 [8,733 games, 31.4%], retaining full 27,810-game catalog for training, explorer, and similarity search).
 * [x] Unify price format to USD using `currency.csv` exchange rates and apply `MinMaxScaler` to price (`price_scaled` in [0, 1], saved to `saved_models/ml_models/price_scaler.pkl`). Remove ordinal encoding and preserve raw categorical columns.
 * [x] In `generate_vibe_scores.py`, eliminate post-launch target leakage (`approval_rate`, `owners`, `average_playtime`) and hidden LLM-unobservable noise (`release_year`, unprompted tags/publisher) and score `hype_score`, `story_score`, and `nostalgia_score` via word-boundary regexes and pitch-craft signals strictly from `(name, genres, clean_description)`, integrated into `data_prep.py`.
-* [x] Split and prepare the cleaned dataset into three stratified folders in `cleaned_data/`: `cleaned_data/train/`, `cleaned_data/valid/`, and `cleaned_data/test/`, strictly sorted by `appid` ascending with logically ordered columns and regular integer review ratings, each containing 2 files: `games.csv` (train: 22,248, valid: 2,781, test: 2,781; 412 cols with 397 OOF-free transformer features from which `393` numeric features feed XGBoost [multi-view TF-IDF/SVD, `TOP_N_TAGS=250`], and target `is_hit` at end) and `games_descriptions.csv` (train: 22,248, valid: 2,781, test: 2,781; 5 cols: `appid`, `short_description`, `about_the_game`, `detailed_description`, `clean_description`).
-* [x] Train regularized numeric 3-class `XGBoost (Numeric 3-Class)` classifier in `ml-pipeline/xgboost_train.py` directly on `{Hit, Mixed, Flop}` without OOF features or confidence thresholds (`0.7376` test ROC-AUC OvR, `0.8173` test LogLoss, **`61.24%` test accuracy**, `46.38%` balanced accuracy, `0.4739` macro F1, `0.5763` weighted F1).
+* [x] Split and prepare the cleaned dataset into three stratified folders in `cleaned_data/`: `cleaned_data/train/`, `cleaned_data/valid/`, and `cleaned_data/test/`, strictly sorted by `appid` ascending with logically ordered columns and regular integer review ratings, each containing 2 files: `games.csv` (train: 22,248, valid: 2,781, test: 2,781; 427 cols with 412 transformer features from which `408` numeric features feed XGBoost [5-fold 3-class OOF Bayesian TE across `flop`/`mixed`/`hit`, unsupervised TF-IDF/SVD, `TOP_N_TAGS=250`, multi-label categories/genres/platforms, structural & vibe features], and target `is_hit` at end) and `games_descriptions.csv` (train: 22,248, valid: 2,781, test: 2,781; 5 cols: `appid`, `short_description`, `about_the_game`, `detailed_description`, `clean_description`).
+* [x] Train regularized numeric 3-class `XGBoost (Numeric)` classifier (`multi:softprob`, `num_class=3`) in `ml-pipeline/xgboost_train.py` across all `22,248` train games (`64.55%` test accuracy, `0.7692` OvR ROC-AUC, direct 3-class `Hit`/`Mixed`/`Flop` prediction without confidence threshold gating).
 
 #### Phase 2: LLM Baselines (llm-pipeline)
 
@@ -131,24 +131,24 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 #### Phase 3: LLM Fine-Tuning & Main Build (llm-pipeline)
 
 * [x] Write `lora_training.py` to achieve a training/data milestone without BitsAndBytes quantization (standard FP16/BF16 LoRA). This script constructs a prompt-completion dataset from `cleaned_data/train/` pairing Steam descriptions (`games_descriptions.csv`) with target JSON vibe scores (from `games.csv`, free of textual description data leakage), uses `enable_thinking=False` chat formatting with completion-only loss masking, modified `top_p=0.9` nucleus sampling, auto-selected native `bf16` (Ada/Ampere) or `fp16` mixed precision (Kaggle Turing T4), vectorized `Dataset.map(batched=True)` preprocessing, LoRA targeting `"all-linear"` across Qwen3.5 attention + Gated DeltaNet + MLP layers ($r=16, \alpha=32$, dropout=0.05) with `SFTTrainer`, and native multi-GPU DistributedDataParallel (`torchrun` / `LOCAL_RANK`) support.
-* [x] Create and update an end-to-end Kaggle Notebook (`llm-pipeline/gamemetrics_lora_kaggle.ipynb`, renamed from `steam_vibe_lora_kaggle.ipynb`) configured for Kaggle **GPU T4 x2** (`2x Tesla T4`): automatically utilizes `kareemghazi/steam-hit-predictor-cleaned-data` by default (from `/kaggle/input/steam-hit-predictor-cleaned-data` or `kagglehub` fallback), refreshes leak-free pre-release vibe targets into `/kaggle/working/cleaned_data_gamemetrics`, executes true multi-GPU DistributedDataParallel (`torchrun --nproc_per_node=2`) single-epoch FP16 training across both T4 GPUs without quantization, runs before/after holdout evaluation, and exports `/kaggle/working/gamemetrics_lora_adapter.zip`.
-* [x] Dynamic Kaggle Dataset Path Resolution & Dataset Uploader: `resolve_data_dir()` and `--data-dir` in `lora_training.py` seamlessly resolve Kaggle input paths (`/kaggle/input/<dataset-slug>`), handles, or local directories, paired with `kaggle_upload_dataset.py` pointing to `/kaggle/input/steam-hit-predictor-cleaned-data`.
-* [x] Clean unnecessary leftover files (`scripts/`, stale caches), refresh all ML splits (`cleaned_data/`) & weights (`saved_models/ml_models/`), align `lora_training.py` output dir with Kaggle (`saved_models/llm_adapters/gamemetrics_lora_adapter/`), and run Phase 3 fine-tuning for 1 epoch, recording metrics in `llm-pipeline/baseline_results/lora_training_results.json` (100.0% JSON validity, MAE reduced from 1.65 to 0.75 [-0.90], +/-2.0 tolerance accuracy jumping from 71.11% to 95.56% [+24.45%] in 1 epoch) with passing zero-warning `pytest` and `/predict` checks.
+* [x] Create and align `llm-pipeline/lora_training.py` and the modular Kaggle Notebook (`llm-pipeline/gamemetrics_lora_kaggle.ipynb`, `10` cells / `561` lines) with identical top-level editable parameters (`MODEL_ID`, `SEED=42`, `MAX_TRAIN_SAMPLES=None`, `MAX_EVAL_SAMPLES=1000`, `EPOCHS=1`, `BATCH_SIZE=4`, `GRAD_ACCUM=2`, `LORA_R=32`, `LORA_ALPHA=32`, `EVAL_BATCH_SIZE=16`, `TOP_P=0.9`, `TEMPERATURE=0.7`, `TOLERANCE=0.5`), using library defaults for omitted `LoraConfig`/`SFTConfig`/tokenizer options, running single-epoch FP16/BF16 DDP via `torchrun`, and exporting `/kaggle/working/gamemetrics_lora_adapter.zip`.
+* [x] Dynamic Kaggle Dataset Path Resolution & Dataset Uploader: `resolve_data_dir()` in `lora_training.py` resolves Kaggle input paths (`/kaggle/input/<dataset-slug>`) or local directories, paired with `kaggle_upload_dataset.py` pointing to `/kaggle/input/steam-hit-predictor-cleaned-data`.
+* [x] Clean unnecessary/unused files (`PredictionStudio.jsx`, `ResultsPane.jsx`, legacy fallback code & `argparse` boilerplate), refresh ML splits (`cleaned_data/`) & weights (`saved_models/ml_models/`), and run Phase 3 fine-tuning for 1 epoch (`saved_models/llm_adapters/gamemetrics_lora_adapter/`), recording metrics in `llm-pipeline/baseline_results/lora_training_results.json` (100.0% JSON validity, MAE reduced from 1.79 to 1.12 [-0.67], +/-2.0 tolerance accuracy jumping from 63.3% to 84.4% [+21.1%] in 1 epoch) with passing zero-warning `pytest` and Vite build checks.
 
 #### Phase 4: The FastAPI Backend (backend/)
 
 * [x] Create `main.py` that loads `cleaned_data/` into memory and initializes both the XGBoost classifier and the LoRA adapter.
-* [x] Create a `/predict` endpoint that accepts new game data, processes the description through the local LLM pipeline to extract vibe scores, runs the 3-class numeric XGBoost classifier directly (`Hit`, `Mixed`, or `Flop` via softmax `argmax`, no confidence thresholds), and returns the result alongside `/games?is_hit=1|-1|0` filtering and `/metadata` tier telemetry.
+* [x] Create a `/predict` endpoint that accepts new game data, processes the description through the local LLM pipeline to extract vibe scores, runs the direct 3-class numeric XGBoost classifier (`Hit`, `Mixed`, `Flop` via `argmax` over `class_probabilities`), and returns the result alongside `/games?is_hit=1|-1|0` filtering and `/metadata` tier telemetry.
 * [x] Create a `/similar` endpoint that filters the loaded dataset to return 3 historical games matching the predicted game's genre, price bracket, and `rating_text`.
 
 #### Phase 5: The React Frontend Dashboard (frontend/)
 
 * [x] Build a **Dataset Explorer** component to display the `cleaned_data/` games in a UI grid with split filtering tabs (`all`, `train` [22,248], `valid` [2,781], `test` [2,781]), 3-class outcome tabs (`All Releases`, `Hits (≥80%)`, `Mixed (60–79%)`, `Flops (<60%)`), server-side price bracket and sorting across all 27,810 records, high-contrast narrative vibe signal meters, clean card layouts (split badges removed from cards, redundant dropdown removed), and an interactive slide-over **Game Inspection Pane** displaying deep commercial telemetry, ratio bars, platforms, tags, Steam features, and store narrative lore on card click.
-* [x] Build a **Developer Studio & Private Projects Collection** architecture (`PrivateProjectsCollection.jsx`) displaying saved private projects in a card grid modeled after the Dataset Explorer, with search, status filters (All/Analyzed/Awaiting), 3-tier `HIT`/`BORDERLINE`/`FLOP` card badges via shared `tierUtils`, selection-based prediction, project counter removed, and direct CRUD operations against the SQLite database.
+* [x] Build a **Developer Studio & Private Projects Collection** architecture (`PrivateProjectsCollection.jsx`) displaying saved private projects in a card grid modeled after the Dataset Explorer, with search, status filters (All/Analyzed/Awaiting), 3-class `HIT`/`MIXED`/`FLOP` card badges via shared `tierUtils`, selection-based prediction, project counter removed, and direct CRUD operations against the SQLite database.
 * [x] Build a dedicated **Game Creation & Editor Page** (`GameEditorPage.jsx`) containing all 11 studio parameters with empty default inputs for new projects, omitting redundant top header bars when adding games, and bottom actions for "Back to My Projects", "Save to Database", and "Save & Predict".
 * [x] Build a **Dual-Pane Stacked Results Analyzer** (`DescriptionAnalyzerPane.jsx` & `HitAnalyzerPane.jsx`) with independent toggles to display narrative sentiment momentum, clean 3-class forecast banner (`COMMERCIAL HIT` emerald / `MIXED RECEPTION` amber / `MARKET UNDERPERFORMER` rose) with predicted-class confidence % gauge, per-class `Hit` / `Mixed` / `Flop` probability distribution inside the Confidence telemetry card, and 3 nearest historical benchmarks.
 * [x] Build a **Studio Authentication System** (`LoginPage.jsx`) supporting credentials login (with fixed full-width dark styled password inputs) and social connectors for Google, Steam, and GitHub.
-* [x] Build a dedicated **Landing Page** (`LandingPage.jsx`) showcasing platform intelligence, live 4-metric strip (`61.2%` 3-class test accuracy / `393` features), and predictive architecture specs.
+* [x] Build a dedicated **Landing Page** (`LandingPage.jsx`) showcasing platform intelligence, live 4-metric strip (`64.6%` 3-class accuracy / `0.769` ROC-AUC / `408` features), and predictive architecture specs.
 * [x] Build a standalone **Static Prototype Frontend** (`frontend-static/`) with pre-bundled placeholder games (130 curated releases from `cleaned_data/` re-labeled to 64 Hits / 48 Mixed / 18 Flops), client-side in-memory search and 3-class filtering, slide-over detail inspection pane, browser `localStorage` private project persistence, and simulated tools generating realistic randomized narrative signals and 3-class `Hit`/`Mixed`/`Flop` predictions with zero backend dependencies.
 
 #### Phase 6: Testing & Detailed Documentation (tests/ & docs/)

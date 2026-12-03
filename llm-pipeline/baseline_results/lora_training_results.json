@@ -17,41 +17,41 @@
   "training_epochs": 1,
   "training_samples": 500,
   "evaluation_samples": 30,
-  "final_train_loss": 0.3829,
-  "training_duration_sec": 271.77,
-  "adapter_save_path": "C:\\Users\\kareemghazi\\Desktop\\steam-hit-predictor\\saved_models\\llm_adapters\\qwen_steam_vibe_lora",
+  "final_train_loss": 0.379,
+  "training_duration_sec": 313.83,
+  "adapter_save_path": "C:\\Users\\kareemghazi\\Desktop\\steam-hit-predictor\\saved_models\\llm_adapters\\gamemetrics_lora_adapter",
   "before_finetuning": {
     "label": "Before Fine-Tuning (Base Model)",
     "total_samples": 30,
     "valid_count": 30,
     "validity_rate_pct": 100.0,
-    "mae": 1.65,
-    "accuracy_within_tolerance_pct": 71.11,
-    "avg_latency_sec": 0.791,
+    "mae": 1.79,
+    "accuracy_within_tolerance_pct": 63.33,
+    "avg_latency_sec": 0.812,
     "predictions": [
       {
-        "appid": 1139890,
-        "name": "Dictators:No Peace Countryballs",
+        "appid": 1158370,
+        "name": "Aragami 2",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 6.0,
-          "story_score": 3.3,
-          "nostalgia_score": 3.7
+          "hype_score": 7.1,
+          "story_score": 4.2,
+          "nostalgia_score": 5.4
         },
         "predicted": {
-          "hype_score": 6.5,
-          "story_score": 4.0,
-          "nostalgia_score": 5.0
+          "hype_score": 7.5,
+          "story_score": 6.0,
+          "nostalgia_score": 5.5
         }
       },
       {
-        "appid": 750520,
-        "name": "Arcade Tycoon \u2122 : Simulation Game",
+        "appid": 742500,
+        "name": "Nonogram - Master's Legacy",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 6.0,
-          "story_score": 1.7,
-          "nostalgia_score": 5.7
+          "hype_score": 7.2,
+          "story_score": 3.4,
+          "nostalgia_score": 3.6
         },
         "predicted": {
           "hype_score": 8.0,
@@ -60,43 +60,43 @@
         }
       },
       {
-        "appid": 1066290,
-        "name": "\u730e\u9b54\u8005\u6218\u7eaa",
+        "appid": 1083190,
+        "name": "Disc Creatures",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 4.8,
-          "story_score": 6.9,
-          "nostalgia_score": 4.9
+          "hype_score": 6.5,
+          "story_score": 8.3,
+          "nostalgia_score": 5.3
+        },
+        "predicted": {
+          "hype_score": 6.5,
+          "story_score": 6.0,
+          "nostalgia_score": 5.5
+        }
+      },
+      {
+        "appid": 596940,
+        "name": "Hide and Seek",
+        "is_valid": true,
+        "ground_truth": {
+          "hype_score": 5.5,
+          "story_score": 3.2,
+          "nostalgia_score": 4.7
         },
         "predicted": {
           "hype_score": 5.5,
           "story_score": 4.0,
-          "nostalgia_score": 3.5
+          "nostalgia_score": 6.0
         }
       },
       {
-        "appid": 591750,
-        "name": "Solo",
+        "appid": 389250,
+        "name": "Planet Alcatraz 2",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 6.2,
-          "story_score": 5.7,
-          "nostalgia_score": 4.8
-        },
-        "predicted": {
-          "hype_score": 5.5,
-          "story_score": 7.0,
-          "nostalgia_score": 6.5
-        }
-      },
-      {
-        "appid": 390870,
-        "name": "Circuit Breakers",
-        "is_valid": true,
-        "ground_truth": {
-          "hype_score": 5.8,
-          "story_score": 4.4,
-          "nostalgia_score": 4.0
+          "hype_score": 6.6,
+          "story_score": 8.4,
+          "nostalgia_score": 7.3
         },
         "predicted": {
           "hype_score": 9.0,
@@ -111,33 +111,33 @@
     "total_samples": 30,
     "valid_count": 30,
     "validity_rate_pct": 100.0,
-    "mae": 0.75,
-    "accuracy_within_tolerance_pct": 95.56,
-    "avg_latency_sec": 1.117,
+    "mae": 1.12,
+    "accuracy_within_tolerance_pct": 84.44,
+    "avg_latency_sec": 1.233,
     "predictions": [
       {
-        "appid": 1139890,
-        "name": "Dictators:No Peace Countryballs",
+        "appid": 1158370,
+        "name": "Aragami 2",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 6.0,
-          "story_score": 3.3,
-          "nostalgia_score": 3.7
+          "hype_score": 7.1,
+          "story_score": 4.2,
+          "nostalgia_score": 5.4
         },
         "predicted": {
-          "hype_score": 6.7,
-          "story_score": 3.1,
-          "nostalgia_score": 4.1
+          "hype_score": 7.7,
+          "story_score": 7.1,
+          "nostalgia_score": 5.1
         }
       },
       {
-        "appid": 750520,
-        "name": "Arcade Tycoon \u2122 : Simulation Game",
+        "appid": 742500,
+        "name": "Nonogram - Master's Legacy",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 6.0,
-          "story_score": 1.7,
-          "nostalgia_score": 5.7
+          "hype_score": 7.2,
+          "story_score": 3.4,
+          "nostalgia_score": 3.6
         },
         "predicted": {
           "hype_score": 7.6,
@@ -146,55 +146,55 @@
         }
       },
       {
-        "appid": 1066290,
-        "name": "\u730e\u9b54\u8005\u6218\u7eaa",
+        "appid": 1083190,
+        "name": "Disc Creatures",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 4.8,
-          "story_score": 6.9,
-          "nostalgia_score": 4.9
+          "hype_score": 6.5,
+          "story_score": 8.3,
+          "nostalgia_score": 5.3
         },
         "predicted": {
           "hype_score": 6.1,
           "story_score": 6.5,
-          "nostalgia_score": 3.9
+          "nostalgia_score": 5.0
         }
       },
       {
-        "appid": 591750,
-        "name": "Solo",
+        "appid": 596940,
+        "name": "Hide and Seek",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 6.2,
-          "story_score": 5.7,
-          "nostalgia_score": 4.8
+          "hype_score": 5.5,
+          "story_score": 3.2,
+          "nostalgia_score": 4.7
         },
         "predicted": {
           "hype_score": 6.1,
-          "story_score": 6.0,
-          "nostalgia_score": 4.9
+          "story_score": 4.0,
+          "nostalgia_score": 4.1
         }
       },
       {
-        "appid": 390870,
-        "name": "Circuit Breakers",
+        "appid": 389250,
+        "name": "Planet Alcatraz 2",
         "is_valid": true,
         "ground_truth": {
-          "hype_score": 5.8,
-          "story_score": 4.4,
-          "nostalgia_score": 4.0
+          "hype_score": 6.6,
+          "story_score": 8.4,
+          "nostalgia_score": 7.3
         },
         "predicted": {
-          "hype_score": 6.8,
-          "story_score": 3.5,
+          "hype_score": 5.8,
+          "story_score": 8.2,
           "nostalgia_score": 4.4
         }
       }
     ]
   },
   "improvement": {
-    "mae_reduction": 0.9,
-    "accuracy_gain_pct": 24.45,
+    "mae_reduction": 0.67,
+    "accuracy_gain_pct": 21.11,
     "validity_gain_pct": 0.0
   }
 }

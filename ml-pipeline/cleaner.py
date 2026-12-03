@@ -1,26 +1,38 @@
 import os
 import re
 import html
-from typing import List, Optional
+from typing import Any, List, Optional
 import pandas as pd
-from config import CURRENCY_TO_USD, INVALID_TOKENS, parse_delimited_tokens
+from config import CURRENCY_TO_USD, INVALID_TOKENS
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PARENT_DIR = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
+RAW_ATTRIBUTES_DIR = os.path.join(PARENT_DIR, "raw_data", "dataset_attributes")
+
+
+def parse_delimited_tokens(val: Any) -> List[str]:
+    """Parses semicolon, comma, or bracket-delimited strings into lowercased tokens."""
+    if not val or pd.isna(val):
+        return []
+    s = str(val).strip()
+    if s in INVALID_TOKENS:
+        return []
+    if s.startswith("[") and s.endswith("]"):
+        s = s[1:-1]
+    delim = ";" if ";" in s else ("," if "," in s else ";")
+    tokens = []
+    for raw in s.split(delim):
+        cleaned = raw.strip().strip("'\"").strip().lower()
+        if len(re.findall(r"[a-z0-9]", cleaned)) >= 2:
+            tokens.append(cleaned)
+    return tokens
 
 
 def load_dataset_from_attributes(
-    raw_dir: Optional[str] = None,
+    raw_dir: str = RAW_ATTRIBUTES_DIR,
     attributes: Optional[List[str]] = None
 ) -> pd.DataFrame:
     """Loads and merges attribute CSV files from raw_data/dataset_attributes/ on appid."""
-    if raw_dir is None:
-        raw_dir = os.path.join(PARENT_DIR, "raw_data", "dataset_attributes")
-        if not os.path.exists(raw_dir):
-            raw_dir = os.path.join(CURRENT_DIR, "..", "raw_data", "dataset_attributes")
-
-    if not os.path.exists(raw_dir):
-        raise FileNotFoundError(f"dataset_attributes directory not found at: {raw_dir}")
 
     if attributes is None:
         attributes = [

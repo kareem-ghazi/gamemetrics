@@ -1,9 +1,9 @@
 /**
- * Shared 3-tier confidence classification helpers for GameMetrics UI.
+ * Shared 3-class classification helpers for GameMetrics UI.
  * Maps is_hit:
- *   1  -> Clear Hit ("COMMERCIAL HIT" / emerald)
- *  -1  -> Borderline gray zone / uncertain confidence ("BORDERLINE" / amber)
- *   0  -> Clear Flop ("MARKET UNDERPERFORMER" / rose)
+ *   1  -> Hit ("COMMERCIAL HIT" / emerald)
+ *  -1  -> Mixed ("MIXED RECEPTION" / amber)
+ *   0  -> Flop ("MARKET UNDERPERFORMER" / rose)
  */
 export function getHitTierMeta(isHit, fallbackLabel = '') {
   if (isHit === 1) {
@@ -21,7 +21,7 @@ export function getHitTierMeta(isHit, fallbackLabel = '') {
     };
   }
 
-  if (isHit === -1 || ['mixed', 'borderline'].includes(String(fallbackLabel || '').toLowerCase())) {
+  if (isHit === -1 || String(fallbackLabel || '').toLowerCase() === 'mixed') {
     return {
       tier: 'Mixed',
       shortLabel: 'MIXED',

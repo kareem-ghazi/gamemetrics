@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Steam Hit Predictor - Phase 4: FastAPI Backend Server
+GameMetrics - Phase 4: FastAPI Backend Server
 Orchestrates hybrid inference combining fine-tuned LoRA LLM vibe scoring
 and an XGBoost classifier, backed by the 27,810 cleaned Steam games dataset.
 """
@@ -260,20 +260,15 @@ def initialize_ml_models():
 
     print(
         f"Loaded 3-class XGBoost classifier ({len(state.training_features)} features, "
-        f"early stop best iter: {state.model_metrics.get('best_iteration')})."
+        f"best iter: {state.model_metrics.get('best_iteration')})."
     )
 
 
 def initialize_llm():
-    """Initializes Qwen3.5-0.8B tokenizer and standard FP16/BF16 LoRA adapter (no quantization)."""
-    adapter_candidates = [
-        os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "gamemetrics_lora_adapter"),
-        os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "qwen_steam_vibe_lora"),
-        os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters"),
-    ]
-    adapter_dir = next((c for c in adapter_candidates if os.path.exists(os.path.join(c, "adapter_config.json"))), None)
+    """Initializes Qwen3.5-0.8B tokenizer and standard FP16/BF16 LoRA adapter."""
+    adapter_dir = os.path.join(PROJECT_ROOT, "saved_models", "llm_adapters", "gamemetrics_lora_adapter")
 
-    if not adapter_dir:
+    if not os.path.exists(os.path.join(adapter_dir, "adapter_config.json")):
         print("Notice: LoRA adapter weights not found; running with heuristic vibe scorer.")
         state.llm_status = "fallback"
         return
@@ -322,7 +317,7 @@ def initialize_llm():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("==================================================================")
-    print("      STARTING STEAM HIT PREDICTOR FASTAPI BACKEND SERVER         ")
+    print("         STARTING GAMEMETRICS FASTAPI BACKEND SERVER             ")
     print("==================================================================")
     start_t = time.time()
     
@@ -341,14 +336,14 @@ async def lifespan(app: FastAPI):
     print(f"Backend initialized successfully in {time.time() - start_t:.2f}s!")
     print("==================================================================\n")
     yield
-    print("Shutting down Steam Hit Predictor Backend Server...")
+    print("Shutting down GameMetrics Backend Server...")
 
 
 # ---------------------------------------------------------------------------
 # FastAPI Application & CORS
 # ---------------------------------------------------------------------------
 app = FastAPI(
-    title="Steam Hit Predictor API",
+    title="GameMetrics API",
     description="Hybrid AI prediction backend uniting LoRA LLM vibe scoring and an XGBoost tabular classifier.",
     version="1.0.0",
     lifespan=lifespan
@@ -553,7 +548,7 @@ def root_status():
     """Health check and backend telemetry status."""
     return {
         "status": "healthy",
-        "app_name": "Steam Hit Predictor API",
+        "app_name": "GameMetrics API",
         "dataset_records_loaded": len(state.dataset_df) if state.dataset_df is not None else 0,
         "xgboost_features": len(state.training_features),
         "llm_evaluator_status": state.llm_status,

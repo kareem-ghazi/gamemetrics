@@ -1,24 +1,17 @@
 #!/usr/bin/env python3
 """
-Steam Hit Predictor - Kaggle Dataset Uploader
+GameMetrics - Kaggle Dataset Uploader
 Uploads the local cleaned_data/ dataset splits to Kaggle Datasets and reports
 the exact Kaggle web URL and in-kernel input path (/kaggle/input/<dataset-slug>).
 """
 
 import os
-import sys
-import argparse
-import json
 from pathlib import Path
 from typing import Tuple, Optional
 from dotenv import load_dotenv
 
-# Search and load .env from root or current directory
-PROJECT_ROOT = Path(__file__).resolve().parent
-for env_path in [PROJECT_ROOT / ".env", PROJECT_ROOT / "llm-pipeline" / ".env", Path(".env")]:
-    if env_path.exists():
-        load_dotenv(env_path)
-        break
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
 
 def setup_kaggle_auth() -> Tuple[bool, Optional[str]]:
@@ -53,32 +46,8 @@ def setup_kaggle_auth() -> Tuple[bool, Optional[str]]:
         return True, None
 
 
-def resolve_local_dataset_dir(data_dir: str = "cleaned_data") -> Path:
-    """Finds and validates the local dataset split directory."""
-    candidates = [
-        Path(data_dir),
-        PROJECT_ROOT / data_dir,
-        PROJECT_ROOT / "cleaned_data",
-        Path("cleaned_data"),
-    ]
-    for c in candidates:
-        if c.exists() and (c / "train" / "games.csv").exists():
-            return c.resolve()
-
-    # Search recursively for train/games.csv
-    for c in candidates:
-        if c.exists():
-            for p in c.glob("**/train/games.csv"):
-                return p.parent.parent.resolve()
-
-    raise FileNotFoundError(
-        f"Could not find valid cleaned dataset splits in '{data_dir}'. "
-        f"Expected subdirectories 'train/', 'valid/', 'test/' containing 'games.csv'."
-    )
-
-
 def upload_dataset_to_kaggle(
-    data_dir: str = "cleaned_data",
+    data_dir: Path = PROJECT_ROOT / "cleaned_data",
     slug: str = "steam-hit-predictor-cleaned-data",
     title: str = "Steam Hit Predictor Cleaned Data",
     version_notes: str = "Cleaned Steam dataset splits for LoRA training",
@@ -98,9 +67,9 @@ def upload_dataset_to_kaggle(
         print("3. Copy the token into your .env file as:")
         print("   KAGGLE_API_TOKEN=<your_copied_token>")
         print("=" * 70 + "\n")
-        sys.exit(1)
+        raise SystemExit(1)
 
-    local_path = resolve_local_dataset_dir(data_dir)
+    local_path = Path(data_dir).resolve()
     handle = f"{username}/{slug}"
     kaggle_url = f"https://www.kaggle.com/datasets/{handle}"
     kernel_input_path = f"/kaggle/input/{slug}"
@@ -214,60 +183,5 @@ def upload_dataset_to_kaggle(
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Upload cleaned Steam dataset to Kaggle Datasets and report in-kernel path"
-    )
-    parser.add_argument(
-        "--data-dir",
-        type=str,
-        default="cleaned_data",
-        help="Local directory containing train/valid/test splits (default: cleaned_data)"
-    )
-    parser.add_argument(
-        "--slug",
-        type=str,
-        default="steam-hit-predictor-cleaned-data",
-        help="Kaggle dataset slug (default: steam-hit-predictor-cleaned-data)"
-    )
-    parser.add_argument(
-        "--title",
-        type=str,
-        default="Steam Hit Predictor Cleaned Data",
-        help="Kaggle dataset title"
-    )
-    parser.add_argument(
-        "--notes",
-        type=str,
-        default="Cleaned Steam dataset splits for LoRA training",
-        help="Version notes for the dataset upload"
-    )
-    parser.add_argument(
-        "--public",
-        action="store_true",
-        default=False,
-        help="Make dataset public (default: private)"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        default=False,
-        help="Print JSON output format"
-    )
-
-    args = parser.parse_args()
-
-    res = upload_dataset_to_kaggle(
-        data_dir=args.data_dir,
-        slug=args.slug,
-        title=args.title,
-        version_notes=args.notes,
-        is_public=args.public
-    )
-
-    if args.json:
-        print(json.dumps(res, indent=2))
-
-
 if __name__ == "__main__":
-    main()
+    upload_dataset_to_kaggle()

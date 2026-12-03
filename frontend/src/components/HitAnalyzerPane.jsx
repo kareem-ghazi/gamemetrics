@@ -9,37 +9,15 @@ export default function HitAnalyzerPane({
   loading
 }) {
   const tierMeta = getHitTierMeta(result?.is_hit, result?.prediction_label);
-  const hitProbPct = result && typeof result.hit_probability === 'number'
-    ? (result.hit_probability * 100).toFixed(1)
-    : (result?.hit_probability != null ? (Number(result.hit_probability) * 100).toFixed(1) : '0.0');
+  const rawConfidence = Number(result?.confidence_score ?? 0);
+  const confidencePct = (rawConfidence * 100).toFixed(1);
 
-  const rawConfidence = result?.confidence_score ?? result?.telemetry?.confidence_score ?? 0.95;
-  const confidencePct = typeof rawConfidence === 'number'
-    ? (rawConfidence * 100).toFixed(1)
-    : (Number(rawConfidence || 0.95) * 100).toFixed(1);
-
-  const classProbs = (() => {
-    const cp = result?.class_probabilities;
-    if (cp && typeof cp.hit === 'number' && typeof cp.mixed === 'number' && typeof cp.flop === 'number') {
-      return {
-        hit: (cp.hit * 100).toFixed(1),
-        mixed: (cp.mixed * 100).toFixed(1),
-        flop: (cp.flop * 100).toFixed(1)
-      };
-    }
-    const h = Number(result?.hit_probability ?? 0);
-    const c = Number(rawConfidence ?? 0);
-    if (result?.is_hit === 1) {
-      const rem = Math.max(0, 1 - h);
-      return { hit: (h * 100).toFixed(1), mixed: (rem * 65).toFixed(1), flop: (rem * 35).toFixed(1) };
-    }
-    if (result?.is_hit === -1) {
-      const flop = Math.max(0, 1 - h - c);
-      return { hit: (h * 100).toFixed(1), mixed: (c * 100).toFixed(1), flop: (flop * 100).toFixed(1) };
-    }
-    const mixed = Math.max(0, 1 - h - c);
-    return { hit: (h * 100).toFixed(1), mixed: (mixed * 100).toFixed(1), flop: (c * 100).toFixed(1) };
-  })();
+  const cp = result?.class_probabilities || { hit: 0, mixed: 0, flop: 0 };
+  const classProbs = {
+    hit: (Number(cp.hit || 0) * 100).toFixed(1),
+    mixed: (Number(cp.mixed || 0) * 100).toFixed(1),
+    flop: (Number(cp.flop || 0) * 100).toFixed(1)
+  };
 
   const rawDuration = result?.inference_duration_ms ?? 14.2;
   const durationMs = typeof rawDuration === 'number'
@@ -135,7 +113,7 @@ export default function HitAnalyzerPane({
                 }}
               />
               <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)' }}>
-                Predicting Hit / Mixed / Flop across 393 numeric &amp; NLP features...
+                Predicting Hit / Mixed / Flop across 408 numeric &amp; NLP features...
               </p>
             </div>
           ) : result ? (

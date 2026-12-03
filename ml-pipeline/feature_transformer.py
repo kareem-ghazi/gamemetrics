@@ -1,5 +1,5 @@
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from typing import Dict, Any, List, Optional, Tuple
 
 import numpy as np
@@ -7,24 +7,34 @@ import pandas as pd
 from scipy.sparse import hstack
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import MultiLabelBinarizer
 
 from config import (
     MIN_DEV_COUNT, MIN_PUB_COUNT, MIN_GENRE_COUNT,
-    MIN_CATEGORY_COUNT, TOP_N_TAGS, parse_delimited_tokens
+    MIN_CATEGORY_COUNT, TOP_N_TAGS, IS_HIT_TO_XGB_TARGET,
 )
+from cleaner import parse_delimited_tokens
 
 
 class SteamFeatureTransformer:
     """
-    Leak-free, OOF-free feature engineering pipeline for pre-release Steam hit prediction:
+    Pre-release feature engineering pipeline for Steam 3-class prediction:
     - Multi-label indicators (platforms, genres, categories, top-N tags).
-    - Multi-view word/char TF-IDF + TruncatedSVD latent text projections on concept + store description text.
-    - Structural & vibe interaction signals (no post-launch owners/playtime/review leakage, no OOF target encodings).
-    - Frequency-thresholded pd.Categorical encodings for native categorical tree splits.
+    - 5-fold 3-class Out-of-Fold Bayesian target encodings (developer, publisher, tags, categories, genres).
+    - Unsupervised multi-view word/char TF-IDF + TruncatedSVD text projections.
+    - Structural & vibe interaction signals.
     """
 
-    ENG_PREFIXES = ("svdd_", "svdm_")
+    OOF_CLASSES = ("flop", "mixed", "hit")
+    OOF_SPECS = (
+        ("dev", False, 15.0),
+        ("pub", False, 15.0),
+        ("tags", True, 20.0),
+        ("cats", True, 20.0),
+        ("genres", True, 20.0),
+    )
+    ENG_PREFIXES = ("oof_", "svdd_", "svdm_")
     ENG_STATIC_COLS = [
         "vibe_sum", "hype_x_story", "self_published",
         "desc_len", "desc_words", "title_len",
@@ -74,16 +84,15 @@ class SteamFeatureTransformer:
         self.engineered_cols: List[str] = []
         self.feature_names: List[str] = []
 
-        # Unsupervised pre-release TF-IDF + SVD encoders (fit strictly on train split, no OOF/target usage)
         self.vw_full: Optional[TfidfVectorizer] = None
         self.vc_char: Optional[TfidfVectorizer] = None
         self.vd_desc: Optional[TfidfVectorizer] = None
         self.svd_desc: Optional[TruncatedSVD] = None
         self.svd_full: Optional[TruncatedSVD] = None
+        self.oof_tables: Dict[str, Dict[str, Any]] = {}
 
     @staticmethod
     def _clean_feature_name(prefix: str, token: str) -> str:
-        """Standardizes feature column names to lowercase alphanumeric underscores."""
         cleaned = re.sub(r"[^a-z0-9]+", "_", token.strip().lower()).strip("_")
         return f"{prefix}_{cleaned}"
 
@@ -104,14 +113,6 @@ class SteamFeatureTransformer:
             return parse_delimited_tokens(s)
 
         return series.apply(parse_tags)
-
-    @staticmethod
-    def _extract_entity_tokens(series: pd.Series, unknown_fallback: str = "unknown") -> List[List[str]]:
-        out: List[List[str]] = []
-        for val in series.fillna(unknown_fallback):
-            toks = parse_delimited_tokens(str(val))
-            out.append(toks if toks else [unknown_fallback])
-        return out
 
     @staticmethod
     def _get_description_series(df: pd.DataFrame) -> pd.Series:
@@ -138,8 +139,76 @@ class SteamFeatureTransformer:
         char_id = name_s + " " + dev_s + " " + pub_s + " " + tag_s
         return studio_full, desc_only, char_id
 
+    @staticmethod
+    def _build_oof_table(
+        items: List[Any],
+        y_xgb: np.ndarray,
+        priors: np.ndarray,
+        multi: bool,
+        smoothing: float,
+    ) -> Dict[str, np.ndarray]:
+        counts: Dict[str, np.ndarray] = defaultdict(lambda: np.zeros(3, dtype=float))
+        for item, cls_idx in zip(items, y_xgb):
+            tokens = set(item) if multi else ([item] if item else [])
+            for tok in tokens:
+                if tok:
+                    counts[tok][cls_idx] += 1.0
+
+        table: Dict[str, np.ndarray] = {}
+        for tok, cls_counts in counts.items():
+            total = cls_counts.sum()
+            table[tok] = (cls_counts + smoothing * priors) / (total + smoothing)
+        return table
+
+    @staticmethod
+    def _score_oof_items(
+        items: List[Any],
+        table: Dict[str, np.ndarray],
+        priors: np.ndarray,
+        multi: bool,
+    ) -> np.ndarray:
+        out = np.empty((len(items), 3), dtype=float)
+        for i, item in enumerate(items):
+            if multi:
+                vecs = [table.get(tok, priors) for tok in item] if item else []
+                out[i] = np.mean(vecs, axis=0) if vecs else priors
+            else:
+                out[i] = table.get(item, priors)
+        return out
+
+    def _fit_multiclass_oof(
+        self,
+        oof_inputs: Dict[str, List[Any]],
+        y_xgb: np.ndarray,
+    ) -> Dict[str, np.ndarray]:
+        priors = np.bincount(y_xgb, minlength=3).astype(float) / max(1, len(y_xgb))
+        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=self.random_state)
+        folds = list(skf.split(np.zeros(len(y_xgb)), y_xgb))
+
+        self.oof_tables = {}
+        overrides: Dict[str, np.ndarray] = {}
+        for prefix, multi, smoothing in self.OOF_SPECS:
+            items = oof_inputs[prefix]
+            full_table = self._build_oof_table(items, y_xgb, priors, multi, smoothing)
+            self.oof_tables[prefix] = {"table": full_table, "priors": priors, "multi": multi}
+
+            oof_mat = np.empty((len(items), 3), dtype=float)
+            for tr_idx, va_idx in folds:
+                fold_table = self._build_oof_table(
+                    [items[j] for j in tr_idx], y_xgb[tr_idx], priors, multi, smoothing
+                )
+                oof_mat[va_idx] = self._score_oof_items(
+                    [items[j] for j in va_idx], fold_table, priors, multi
+                )
+
+            for cls_idx, cls_name in enumerate(self.OOF_CLASSES):
+                col = f"oof_{prefix}_{cls_name}"
+                overrides[col] = np.round(oof_mat[:, cls_idx], 5)
+                self.engineered_cols.append(col)
+
+        return overrides
+
     def _fit_internal(self, df: pd.DataFrame) -> Optional[pd.DataFrame]:
-        # 1. Developer & Publisher native categorical thresholds
         dev_series = df["developer"].fillna("Unknown").astype(str).str.strip().str.lower()
         pub_series = df["publisher"].fillna("Unknown").astype(str).str.strip().str.lower()
         self.dev_counts = dict(Counter(dev_series))
@@ -150,7 +219,6 @@ class SteamFeatureTransformer:
         self.cat_categories["developer"] = frequent_devs + ["other_developer"]
         self.cat_categories["publisher"] = frequent_pubs + ["other_publisher"]
 
-        # 2. Platforms & Primary Genre
         plat_tokens = self._tokenize_delimited(df.get("platforms", pd.Series([""] * len(df), index=df.index)))
         plat_combos = plat_tokens.apply(lambda toks: ";".join(sorted(toks)) if toks else "unknown")
         self.cat_categories["platforms"] = sorted(plat_combos.unique().tolist()) + ["unknown"]
@@ -159,7 +227,6 @@ class SteamFeatureTransformer:
         primary_genres = genre_tokens.apply(lambda toks: toks[0] if toks else "unknown")
         self.cat_categories["primary_genre"] = sorted(primary_genres.unique().tolist()) + ["unknown"]
 
-        # 3. Multi-label binarizers with deduplicated normalized feature names
         def _fit_multilabel(tokens: pd.Series, prefix: str, min_count: int = 0, top_n: Optional[int] = None):
             counts = Counter([t for toks in tokens for t in toks if len(re.findall(r"[a-z0-9]", t)) >= 2])
             ordered = [t for t, _ in counts.most_common()] if top_n is not None else sorted(counts.keys())
@@ -187,20 +254,28 @@ class SteamFeatureTransformer:
         self.selected_genres, self.genre_mlb, self.genre_cols = _fit_multilabel(
             genre_tokens, "genre", min_count=self.min_genre_count
         )
-
         cat_tokens = self._tokenize_delimited(df.get("categories", pd.Series([""] * len(df), index=df.index)))
         self.selected_cats, self.cat_mlb, self.cat_binary_cols = _fit_multilabel(
             cat_tokens, "cat", min_count=self.min_category_count
         )
-
         tag_tokens = self._extract_tags(df.get("steamspy_tags", pd.Series([""] * len(df), index=df.index)))
         self.selected_tags, self.tag_mlb, self.tag_binary_cols = _fit_multilabel(
             tag_tokens, "tag", top_n=self.top_n_tags
         )
 
-        # 4. Unsupervised Multi-View NLP TF-IDF + TruncatedSVD Projections (No OOF / No Target Leakage)
         svd_overrides: Dict[str, np.ndarray] = {}
         self.engineered_cols = list(self.ENG_STATIC_COLS)
+
+        if "is_hit" in df.columns and len(df) >= 20:
+            y_xgb = df["is_hit"].astype(int).map(IS_HIT_TO_XGB_TARGET).values
+            oof_inputs = {
+                "dev": dev_series.tolist(),
+                "pub": pub_series.tolist(),
+                "tags": tag_tokens.tolist(),
+                "cats": cat_tokens.tolist(),
+                "genres": genre_tokens.tolist(),
+            }
+            svd_overrides.update(self._fit_multiclass_oof(oof_inputs, y_xgb))
 
         if len(df) >= 20:
             studio_full, desc_only, char_id = self._build_text_views(df)
@@ -228,7 +303,6 @@ class SteamFeatureTransformer:
                 svd_overrides[col] = np.round(svd_m_mat[:, i], 5)
                 self.engineered_cols.append(col)
 
-        # 5. Assemble complete feature order and prune all-zero indicators
         self.feature_names = (
             self.num_cols +
             ["platform_windows", "platform_mac", "platform_linux"] +
@@ -260,7 +334,6 @@ class SteamFeatureTransformer:
         return self
 
     def fit_transform(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Fits transformer and returns transformed training features."""
         return self._fit_internal(df)
 
     def _transform_with_overrides(
@@ -272,7 +345,6 @@ class SteamFeatureTransformer:
         n_rows = len(df_copy)
         feature_dict: Dict[str, Any] = {}
 
-        # 1. Numeric base
         price = pd.to_numeric(df_copy.get("price", 0.0), errors="coerce").fillna(0.0).values.astype(float)
         english = pd.to_numeric(df_copy.get("english", 1), errors="coerce").fillna(1).values.astype(int)
         required_age = pd.to_numeric(df_copy.get("required_age", 0), errors="coerce").fillna(0).values.astype(int)
@@ -289,13 +361,11 @@ class SteamFeatureTransformer:
         feature_dict["story_score"] = story
         feature_dict["nostalgia_score"] = nostalgia
 
-        # 2. Entities & raw text
         dev_series = df_copy.get("developer", pd.Series(["Unknown"] * n_rows, index=df_copy.index)).fillna("Unknown").astype(str).str.strip().str.lower()
         pub_series = df_copy.get("publisher", pd.Series(["Unknown"] * n_rows, index=df_copy.index)).fillna("Unknown").astype(str).str.strip().str.lower()
         desc_series = self._get_description_series(df_copy)
         name_series = df_copy.get("name", pd.Series([""] * n_rows, index=df_copy.index)).fillna("").astype(str)
 
-        # 3. Platforms
         plat_tokens = self._tokenize_delimited(df_copy.get("platforms", pd.Series([""] * n_rows, index=df_copy.index)))
         plat_win = plat_tokens.apply(lambda toks: 1 if "windows" in toks else 0).values.astype(int)
         plat_mac = plat_tokens.apply(lambda toks: 1 if "mac" in toks else 0).values.astype(int)
@@ -304,7 +374,6 @@ class SteamFeatureTransformer:
         feature_dict["platform_mac"] = plat_mac
         feature_dict["platform_linux"] = plat_lin
 
-        # 4. Multi-hot Genres, Categories, Tags
         genre_tokens = self._tokenize_delimited(df_copy.get("genres", pd.Series([""] * n_rows, index=df_copy.index)))
         genre_set = set(self.selected_genres)
         genre_mat = self.genre_mlb.transform(genre_tokens.apply(lambda toks: [g for g in toks if g in genre_set])).astype(int)
@@ -323,7 +392,6 @@ class SteamFeatureTransformer:
         for i, col_name in enumerate(self.tag_binary_cols):
             feature_dict[col_name] = tag_mat[:, i]
 
-        # 5. Deterministic structural & vibe interactions
         feature_dict["vibe_sum"] = np.round(hype + story + nostalgia, 4)
         feature_dict["hype_x_story"] = np.round(hype * story, 4)
         feature_dict["self_published"] = (dev_series == pub_series).astype(int).values
@@ -338,27 +406,41 @@ class SteamFeatureTransformer:
         feature_dict["is_free"] = (price <= 0.0).astype(int)
         feature_dict["log_achievements"] = np.round(np.log1p(np.clip(achievements, 0, None)), 5)
 
-        # 6. Multi-View NLP TruncatedSVD Projections
         if overrides is not None:
             for col, vals in overrides.items():
                 feature_dict[col] = vals
-        elif self.vw_full is not None and self.vc_char is not None and self.vd_desc is not None:
-            studio_full, desc_only, char_id = self._build_text_views(df_copy)
-            W_x = self.vw_full.transform(studio_full)
-            C_x = self.vc_char.transform(char_id)
-            M_x = hstack([W_x, C_x]).tocsr()
-            D_x = self.vd_desc.transform(desc_only)
+        else:
+            if self.oof_tables:
+                oof_inputs = {
+                    "dev": dev_series.tolist(),
+                    "pub": pub_series.tolist(),
+                    "tags": tag_tokens.tolist(),
+                    "cats": cat_tokens.tolist(),
+                    "genres": genre_tokens.tolist(),
+                }
+                for prefix, spec in self.oof_tables.items():
+                    mat = self._score_oof_items(
+                        oof_inputs[prefix], spec["table"], spec["priors"], spec["multi"]
+                    )
+                    for cls_idx, cls_name in enumerate(self.OOF_CLASSES):
+                        feature_dict[f"oof_{prefix}_{cls_name}"] = np.round(mat[:, cls_idx], 5)
 
-            if self.svd_desc is not None:
-                svd_d_mat = self.svd_desc.transform(D_x)
-                for i in range(svd_d_mat.shape[1]):
-                    feature_dict[f"svdd_{i}"] = np.round(svd_d_mat[:, i], 5)
-            if self.svd_full is not None:
-                svd_m_mat = self.svd_full.transform(M_x)
-                for i in range(svd_m_mat.shape[1]):
-                    feature_dict[f"svdm_{i}"] = np.round(svd_m_mat[:, i], 5)
+            if self.vw_full is not None and self.vc_char is not None and self.vd_desc is not None:
+                studio_full, desc_only, char_id = self._build_text_views(df_copy)
+                W_x = self.vw_full.transform(studio_full)
+                C_x = self.vc_char.transform(char_id)
+                M_x = hstack([W_x, C_x]).tocsr()
+                D_x = self.vd_desc.transform(desc_only)
 
-        # 7. Native Categoricals
+                if self.svd_desc is not None:
+                    svd_d_mat = self.svd_desc.transform(D_x)
+                    for i in range(svd_d_mat.shape[1]):
+                        feature_dict[f"svdd_{i}"] = np.round(svd_d_mat[:, i], 5)
+                if self.svd_full is not None:
+                    svd_m_mat = self.svd_full.transform(M_x)
+                    for i in range(svd_m_mat.shape[1]):
+                        feature_dict[f"svdm_{i}"] = np.round(svd_m_mat[:, i], 5)
+
         dev_cats = self.cat_categories["developer"]
         feature_dict["developer"] = pd.Categorical(
             dev_series.where(dev_series.isin(dev_cats[:-1]), other="other_developer"),
@@ -391,64 +473,3 @@ class SteamFeatureTransformer:
 
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         return self._transform_with_overrides(df, overrides=None)
-
-    def to_dict(self) -> Dict[str, Any]:
-        """Serializes transformer configuration and metadata into a dictionary."""
-        return {
-            "min_dev_count": self.min_dev_count,
-            "min_pub_count": self.min_pub_count,
-            "min_genre_count": self.min_genre_count,
-            "min_category_count": self.min_category_count,
-            "top_n_tags": self.top_n_tags,
-            "n_svd_components": self.n_svd_components,
-            "cat_cols": self.cat_cols,
-            "num_cols": self.num_cols,
-            "cat_categories": self.cat_categories,
-            "dev_counts": self.dev_counts,
-            "pub_counts": self.pub_counts,
-            "selected_genres": self.selected_genres,
-            "selected_cats": self.selected_cats,
-            "selected_tags": self.selected_tags,
-            "genre_cols": self.genre_cols,
-            "cat_binary_cols": self.cat_binary_cols,
-            "tag_binary_cols": self.tag_binary_cols,
-            "engineered_cols": self.engineered_cols,
-            "feature_names": self.feature_names,
-        }
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "SteamFeatureTransformer":
-        """Reconstructs a SteamFeatureTransformer configuration from a dictionary."""
-        transformer = cls(
-            min_dev_count=data["min_dev_count"],
-            min_pub_count=data["min_pub_count"],
-            min_genre_count=data.get("min_genre_count", MIN_GENRE_COUNT),
-            min_category_count=data["min_category_count"],
-            top_n_tags=data["top_n_tags"],
-            n_svd_components=data.get("n_svd_components", 20),
-        )
-        transformer.cat_cols = data["cat_cols"]
-        transformer.num_cols = data["num_cols"]
-        transformer.cat_categories = data["cat_categories"]
-        transformer.dev_counts = data["dev_counts"]
-        transformer.pub_counts = data["pub_counts"]
-        transformer.selected_genres = data["selected_genres"]
-        transformer.selected_cats = data["selected_cats"]
-        transformer.selected_tags = data["selected_tags"]
-        transformer.genre_cols = data["genre_cols"]
-        transformer.cat_binary_cols = data["cat_binary_cols"]
-        transformer.tag_binary_cols = data["tag_binary_cols"]
-        transformer.engineered_cols = data.get("engineered_cols", [])
-        transformer.feature_names = data["feature_names"]
-
-        transformer.genre_mlb = MultiLabelBinarizer(classes=transformer.selected_genres)
-        transformer.genre_mlb.fit([])
-        transformer.cat_mlb = MultiLabelBinarizer(classes=transformer.selected_cats)
-        transformer.cat_mlb.fit([])
-        transformer.tag_mlb = MultiLabelBinarizer(classes=transformer.selected_tags)
-        transformer.tag_mlb.fit([])
-        return transformer
-
-
-# Ensure pickle identity works whether unpickled as data_prep or feature_transformer
-SteamFeatureTransformer.__module__ = "data_prep"

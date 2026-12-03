@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SQLite Database Layer for Steam Hit Predictor
+SQLite Database Layer for GameMetrics
 Persists private studio games and their historical analysis forecasts.
 """
 
@@ -10,7 +10,7 @@ import json
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "steam_hit_predictor.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamemetrics.db")
 
 
 def get_connection() -> sqlite3.Connection:

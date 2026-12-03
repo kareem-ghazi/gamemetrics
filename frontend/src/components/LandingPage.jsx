@@ -89,19 +89,19 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--status-positive-bright)', marginBottom: '4px' }}>
-            61.2%
+            64.6%
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
             3-Class Test Accuracy
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-            61.2% accuracy &amp; 0.738 ROC-AUC (XGBoost)
+            64.6% accuracy &amp; 0.769 ROC-AUC (XGBoost)
           </div>
         </div>
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: '#c084fc', marginBottom: '4px' }}>
-            393
+            408
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
             Numeric &amp; NLP Features
@@ -170,7 +170,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             </p>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem', color: 'var(--outline)' }}>
               <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <CheckCircle2 size={14} style={{ color: 'var(--status-positive-bright)' }} /> 3-Tier Hit / Borderline / Flop classification
+                <CheckCircle2 size={14} style={{ color: 'var(--status-positive-bright)' }} /> 3-Class Hit / Mixed / Flop classification
               </li>
               <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <CheckCircle2 size={14} style={{ color: 'var(--status-positive-bright)' }} /> Projected community reception tier

@@ -10,23 +10,45 @@ from sklearn.preprocessing import MinMaxScaler
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PARENT_DIR = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
+CLEANED_DIR = os.path.join(PARENT_DIR, "cleaned_data")
+MODEL_DIR = os.path.join(PARENT_DIR, "saved_models", "ml_models")
 for p in [CURRENT_DIR, PARENT_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-# Module alias for robust unpickling across execution contexts
-if __name__ == "__main__":
-    sys.modules["data_prep"] = sys.modules[__name__]
-
 from config import (
-    MIN_REVIEWS_THRESHOLD, HIT_APPROVAL_THRESHOLD, FLOP_APPROVAL_THRESHOLD,
-    calculate_steam_rating_text
+    MIN_REVIEWS_THRESHOLD, HIT_APPROVAL_THRESHOLD, FLOP_APPROVAL_THRESHOLD
 )
 from cleaner import (
     load_dataset_from_attributes, prepare_descriptions, clean_dataset
 )
 from feature_transformer import SteamFeatureTransformer
 from generate_vibe_scores import compute_vibe_scores_dataframe
+
+
+def calculate_steam_rating_text(approval_rate: float, total_reviews: int) -> str:
+    """Translates approval rate and review volume into Steam's standard rating tiers."""
+    if total_reviews < 10:
+        return "Not Enough Reviews"
+
+    pct = approval_rate * 100.0
+    if pct >= 95 and total_reviews >= 500:
+        return "Overwhelmingly Positive"
+    elif pct >= 80 and total_reviews >= 50:
+        return "Very Positive"
+    elif pct >= 80:
+        return "Positive"
+    elif pct >= 70:
+        return "Mostly Positive"
+    elif pct >= 40:
+        return "Mixed"
+    elif pct >= 20:
+        return "Mostly Negative"
+    elif pct < 20 and total_reviews >= 500:
+        return "Overwhelmingly Negative"
+    elif pct < 20 and total_reviews >= 50:
+        return "Very Negative"
+    return "Negative"
 
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -48,7 +70,7 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
         for ar, tr in zip(df["approval_rate"], df["total_reviews"])
     ]
 
-    # 3-tier gray-zone contrast labeling: 1 = Clear Hit, 0 = Clear Flop, -1 = Borderline gray zone
+    # 3-class target labeling: 1 = Hit, -1 = Mixed, 0 = Flop
     df["is_hit"] = np.where(
         df["approval_rate"] >= HIT_APPROVAL_THRESHOLD,
         1,
@@ -56,11 +78,10 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     ).astype(int)
     hits = int((df["is_hit"] == 1).sum())
     flops = int((df["is_hit"] == 0).sum())
-    borderline = int((df["is_hit"] == -1).sum())
+    mixed = int((df["is_hit"] == -1).sum())
     print(
-        f"3-Tier Target Distribution (Hit>={HIT_APPROVAL_THRESHOLD:.0%}, Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
-        f"{hits:,} Hits ({hits / len(df):.1%}), {flops:,} Flops ({flops / len(df):.1%}), "
-        f"{borderline:,} Borderline Gray-Zone ({borderline / len(df):.1%})."
+        f"3-Class Target Distribution (Hit>={HIT_APPROVAL_THRESHOLD:.0%}, Mixed {FLOP_APPROVAL_THRESHOLD:.0%}-{HIT_APPROVAL_THRESHOLD:.0%}, Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
+        f"{hits:,} Hits ({hits / len(df):.1%}), {mixed:,} Mixed ({mixed / len(df):.1%}), {flops:,} Flops ({flops / len(df):.1%})."
     )
 
     df = compute_vibe_scores_dataframe(df)
@@ -145,7 +166,7 @@ def build_prepared_games_dataframe(
     for col in tag_cols:
         cols_dict[col] = transformed_features_df[col].astype(int)
 
-    # 9b. Engineered pre-release & Out-of-Fold NLP/entity signals
+    # 9b. Engineered numeric & SVD features
     for col in transformed_features_df.columns:
         if col not in cols_dict:
             cols_dict[col] = transformed_features_df[col]
@@ -210,8 +231,8 @@ def split_and_save_data(
         pickle.dump(price_scaler, f)
     print(f"Saved price MinMaxScaler to: {scaler_save_path}")
 
-    # 3. Fit SteamFeatureTransformer strictly on train split (no OOF target encodings)
-    print("Fitting SteamFeatureTransformer on train split in data_prep...")
+    # 3. Fit SteamFeatureTransformer strictly on train split
+    print("Fitting SteamFeatureTransformer on train split...")
     transformer = SteamFeatureTransformer()
     X_train_feat = transformer.fit_transform(train_df)
     X_val_feat = transformer.transform(valid_df)
@@ -258,33 +279,16 @@ def split_and_save_data(
 
 
 def load_prepared_data(
-    data_dir: str = "cleaned_data",
-    transformer_path: str = "saved_models/ml_models/feature_transformer.pkl"
+    data_dir: str = CLEANED_DIR,
+    transformer_path: str = os.path.join(MODEL_DIR, "feature_transformer.pkl"),
 ) -> Tuple[Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame], SteamFeatureTransformer]:
-    """Loads prepared train, valid, test splits and restores pd.Categorical dtypes."""
-    candidates = [
-        transformer_path,
-        os.path.join(PARENT_DIR, transformer_path),
-        os.path.join(CURRENT_DIR, "..", transformer_path),
-    ]
-    resolved_path = next((os.path.abspath(c) for c in candidates if os.path.exists(c)), None)
-    if not resolved_path:
-        raise FileNotFoundError(f"feature_transformer.pkl not found at: {transformer_path}")
-
-    with open(resolved_path, "rb") as f:
+    """Loads prepared train, valid, and test splits and restores pd.Categorical dtypes."""
+    with open(transformer_path, "rb") as f:
         transformer = pickle.load(f)
 
-    def resolve_csv(split_name: str) -> str:
-        opts = [
-            os.path.join(data_dir, split_name, "games.csv"),
-            os.path.join(PARENT_DIR, data_dir, split_name, "games.csv"),
-            os.path.join(CURRENT_DIR, "..", data_dir, split_name, "games.csv"),
-        ]
-        return next((os.path.abspath(o) for o in opts if os.path.exists(o)), os.path.abspath(opts[0]))
-
-    train_df = pd.read_csv(resolve_csv("train"))
-    valid_df = pd.read_csv(resolve_csv("valid"))
-    test_df = pd.read_csv(resolve_csv("test"))
+    train_df = pd.read_csv(os.path.join(data_dir, "train", "games.csv"))
+    valid_df = pd.read_csv(os.path.join(data_dir, "valid", "games.csv"))
+    test_df = pd.read_csv(os.path.join(data_dir, "test", "games.csv"))
 
     for col, cats in transformer.cat_categories.items():
         for d in [train_df, valid_df, test_df]:
@@ -295,12 +299,11 @@ def load_prepared_data(
 
 
 def prepare_data(
-    raw_dir: Optional[str] = None,
-    output_dir: str = "cleaned_data",
-    model_save_dir: str = "saved_models/ml_models"
+    output_dir: str = CLEANED_DIR,
+    model_save_dir: str = MODEL_DIR,
 ):
-    """Executes the full modular data preparation pipeline."""
-    df_raw = load_dataset_from_attributes(raw_dir=raw_dir)
+    """Executes the data preparation pipeline."""
+    df_raw = load_dataset_from_attributes()
     df_desc = prepare_descriptions(df_raw)
     df_cleaned = clean_dataset(df_desc)
     df_engineered = engineer_features(df_cleaned)

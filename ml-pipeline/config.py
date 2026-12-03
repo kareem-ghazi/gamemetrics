@@ -1,6 +1,4 @@
-import re
-from typing import Dict, List, Any, Tuple
-import pandas as pd
+from typing import Dict
 
 # FX exchange rates to convert non-USD prices to USD
 CURRENCY_TO_USD: Dict[str, float] = {
@@ -52,51 +50,4 @@ XGB_TARGET_TO_IS_HIT: Dict[int, int] = {0: 0, 1: -1, 2: 1}
 IS_HIT_LABELS: Dict[int, str] = {1: "Hit", -1: "Mixed", 0: "Flop"}
 
 INVALID_TOKENS = {"", "nan", "unknown", "none", "null", "[]", "['']"}
-
-
-def calculate_steam_rating_text(approval_rate: float, total_reviews: int) -> str:
-    """Translates approval rate and review volume into Steam's standard rating tiers."""
-    if total_reviews < 10:
-        return "Not Enough Reviews"
-    
-    pct = approval_rate * 100.0
-    if pct >= 95 and total_reviews >= 500:
-        return "Overwhelmingly Positive"
-    elif pct >= 80 and total_reviews >= 50:
-        return "Very Positive"
-    elif pct >= 80:
-        return "Positive"
-    elif pct >= 70:
-        return "Mostly Positive"
-    elif pct >= 40:
-        return "Mixed"
-    elif pct >= 20:
-        return "Mostly Negative"
-    elif pct < 20 and total_reviews >= 500:
-        return "Overwhelmingly Negative"
-    elif pct < 20 and total_reviews >= 50:
-        return "Very Negative"
-    else:
-        return "Negative"
-
-
-def parse_delimited_tokens(val: Any) -> List[str]:
-    """
-    Parses semicolon, comma, or bracket-delimited multi-label strings into a clean list of lowercased tokens.
-    Excludes empty bracket representations ('[]'), non-alphanumeric noise, and invalid tokens.
-    """
-    if not val or pd.isna(val):
-        return []
-    s = str(val).strip()
-    if s in INVALID_TOKENS:
-        return []
-    if s.startswith("[") and s.endswith("]"):
-        s = s[1:-1]
-    delim = ";" if ";" in s else ("," if "," in s else ";")
-    tokens = []
-    for raw in s.split(delim):
-        cleaned = raw.strip().strip("'\"").strip().lower()
-        if len(re.findall(r"[a-z0-9]", cleaned)) >= 2:
-            tokens.append(cleaned)
-    return tokens
 

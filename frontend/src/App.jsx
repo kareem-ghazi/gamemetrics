@@ -166,7 +166,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      const savedUser = localStorage.getItem('steam_hit_user');
+      const savedUser = localStorage.getItem('gamemetrics_user');
       if (savedUser) {
         setUser(JSON.parse(savedUser));
       }
@@ -181,7 +181,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('steam_hit_user');
+    localStorage.removeItem('gamemetrics_user');
     setUser(null);
   };
 

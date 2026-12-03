@@ -1,22 +1,8 @@
 #!/usr/bin/env python3
 """
-Leak-Free Pre-Release Vibe Score Generator (hype_score, story_score, nostalgia_score).
+Pre-Release Vibe Score Generator (hype_score, story_score, nostalgia_score).
 
-Scores every game strictly from pre-release LLM-observable concept inputs:
-  - name / title
-  - genres
-  - clean_description (or short_description / description fallback)
-
-Design Fixes vs Legacy Implementation:
-  1. Zero Post-Launch Target Leakage: Removed approval_rate, owners, and average_playtime
-     which leaked the target is_hit label and caused catastrophic deployment drift when
-     real LLM predictions replaced offline CSV vibe scores.
-  2. Zero Hidden-Variable Noise: Removed release_year (+4.5 nostalgia bias), publisher,
-     and unprompted categories/tags so 100% of ground-truth variation is observable inside
-     the prompt given to Qwen/Qwen3.5-0.8B during Phase 3 LoRA fine-tuning and Phase 4 /predict.
-  3. Accurate Boundary-Aware Matching: Replaced raw substring checks (e.g., "2d", "rpg",
-     broken OWNERS_HYPE_WEIGHTS spacing) with precompiled word-boundary regex extractors
-     and shared delimited token parsing.
+Computes continuous scores in [1.0, 10.0] strictly from game name, genres, and description text.
 """
 
 import re
@@ -25,7 +11,7 @@ from typing import Dict, Any, Pattern, Set, Union
 import numpy as np
 import pandas as pd
 
-from config import parse_delimited_tokens
+from cleaner import parse_delimited_tokens
 
 
 def _compile_keyword_pattern(words: tuple[str, ...]) -> Pattern[str]:
