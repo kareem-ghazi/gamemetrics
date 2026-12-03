@@ -97,3 +97,4 @@ desktop.ini
 # Other
 .archive/
 frontend-static/*
+!gamemetrics-llm-finetuning.log
