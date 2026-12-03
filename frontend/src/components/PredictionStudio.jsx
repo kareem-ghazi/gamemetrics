@@ -457,7 +457,7 @@ export default function PredictionStudio({
             }}
           >
             {privateGames.map((g) => {
-              const hitText = g.latest_prediction ? ` [${g.latest_prediction.prediction_label}: ${(g.latest_prediction.hit_probability * 100).toFixed(0)}%]` : ' [Unanalyzed]';
+              const hitText = g.latest_prediction ? ` [${g.latest_prediction.prediction_label}: ${((g.latest_prediction.confidence_score ?? g.latest_prediction.hit_probability) * 100).toFixed(0)}%]` : ' [Unanalyzed]';
               return (
                 <option key={g.id} value={g.id}>
                   {g.name} — {g.primary_genre} ({g.price === 0 ? 'Free' : `$${g.price}`}){hitText}

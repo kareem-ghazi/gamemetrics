@@ -249,9 +249,9 @@ The design system employs a **Soft** shape language (`roundedness: 1`), giving U
 
 ### ML Hit-Prediction Cards (Direct 3-Class Classification)
 - Composed of three functional zones:
-  1. **Header:** Title, AppID in `JetBrains Mono` (`label-sm`), publisher tag, and 3-class banner (`COMMERCIAL HIT` emerald for `Hit`, `MIXED RECEPTION` amber for `Mixed`, `MARKET UNDERPERFORMER` rose for `Flop`) with class probability breakdown subcaption.
-  2. **Predictive Gauge:** Segmented probability progress bar featuring semantic tier fill (`#10b981` emerald for Hit, `#fbbf24` amber for Mixed, `#f43f5e` rose for Flop).
-  3. **Telemetry Matrix:** Micro-grid displaying projected Steam rating tier, predicted class softmax probability %, inference latency (`ms`), and feature count (`393`).
+  1. **Header:** Title, AppID in `JetBrains Mono` (`label-sm`), publisher tag, clean 3-class banner (`COMMERCIAL HIT` emerald for `Hit`, `MIXED RECEPTION` amber for `Mixed`, `MARKET UNDERPERFORMER` rose for `Flop` — no distribution subcaption beneath banner), and headline predicted class **Confidence %**.
+  2. **Predictive Gauge:** Segmented confidence progress bar featuring semantic tier fill (`#10b981` emerald for Hit, `#fbbf24` amber for Mixed, `#f43f5e` rose for Flop).
+  3. **Telemetry Matrix:** Micro-grid displaying projected Steam rating tier, per-class **Confidence** distribution (`Hit`, `Mixed`, `Flop` percentages), inference latency (`ms`), and feature count (`393`).
 - Background uses a subtle diagonal surface gradient from `#1b2838` to `#171a21` with a `1px` border of `rgba(51, 65, 85, 0.5)`.
 
 ### Telemetry Metric Pills & Badges

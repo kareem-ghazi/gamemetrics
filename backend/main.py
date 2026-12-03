@@ -448,6 +448,7 @@ class PredictionResponse(BaseModel):
     decision_band: str = Field(..., description="Class probability breakdown across Hit, Mixed, and Flop")
     hit_probability: float = Field(..., description="Predicted probability [0.0, 1.0] of Hit class")
     confidence_score: float = Field(..., description="Predicted class softmax probability [0.0, 1.0]")
+    class_probabilities: Optional[Dict[str, float]] = Field(default=None, description="Softmax probabilities for hit, mixed, and flop")
     projected_rating_tier: str = Field(..., description="Projected Steam review rating tier")
     vibe_scores: VibeScores
     vibe_scores_source: str = Field(..., description="'lora_adapter' or 'heuristic_fallback'")
@@ -654,7 +655,12 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     label = IS_HIT_LABELS[pred_val]
     proba_val = float(probs[2])
     confidence = float(probs[pred_idx])
-    decision_band = f"3-Class XGBoost (Hit={probs[2]:.0%}, Mixed={probs[1]:.0%}, Flop={probs[0]:.0%})"
+    class_probs = {
+        "hit": round(float(probs[2]), 4),
+        "mixed": round(float(probs[1]), 4),
+        "flop": round(float(probs[0]), 4),
+    }
+    decision_band = "Direct 3-Class XGBoost Classification"
     if pred_val == 1:
         rating_tier = "Overwhelmingly Positive" if proba_val >= 0.70 else "Very Positive"
     elif pred_val == 0:
@@ -681,6 +687,7 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
         decision_band=decision_band,
         hit_probability=round(proba_val, 4),
         confidence_score=round(confidence, 4),
+        class_probabilities=class_probs,
         projected_rating_tier=rating_tier,
         vibe_scores=VibeScores(**vibe_dict),
         vibe_scores_source=vibe_source,

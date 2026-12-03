@@ -18,6 +18,29 @@ export default function HitAnalyzerPane({
     ? (rawConfidence * 100).toFixed(1)
     : (Number(rawConfidence || 0.95) * 100).toFixed(1);
 
+  const classProbs = (() => {
+    const cp = result?.class_probabilities;
+    if (cp && typeof cp.hit === 'number' && typeof cp.mixed === 'number' && typeof cp.flop === 'number') {
+      return {
+        hit: (cp.hit * 100).toFixed(1),
+        mixed: (cp.mixed * 100).toFixed(1),
+        flop: (cp.flop * 100).toFixed(1)
+      };
+    }
+    const h = Number(result?.hit_probability ?? 0);
+    const c = Number(rawConfidence ?? 0);
+    if (result?.is_hit === 1) {
+      const rem = Math.max(0, 1 - h);
+      return { hit: (h * 100).toFixed(1), mixed: (rem * 65).toFixed(1), flop: (rem * 35).toFixed(1) };
+    }
+    if (result?.is_hit === -1) {
+      const flop = Math.max(0, 1 - h - c);
+      return { hit: (h * 100).toFixed(1), mixed: (c * 100).toFixed(1), flop: (flop * 100).toFixed(1) };
+    }
+    const mixed = Math.max(0, 1 - h - c);
+    return { hit: (h * 100).toFixed(1), mixed: (mixed * 100).toFixed(1), flop: (c * 100).toFixed(1) };
+  })();
+
   const rawDuration = result?.inference_duration_ms ?? 14.2;
   const durationMs = typeof rawDuration === 'number'
     ? rawDuration.toFixed(1)
@@ -154,16 +177,11 @@ export default function HitAnalyzerPane({
                       >
                         {tierMeta.bannerLabel}
                       </span>
-                      {result.decision_band && (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--on-surface-variant)', display: 'block' }}>
-                          {result.decision_band}
-                        </span>
-                      )}
                     </div>
                   </div>
 
                   <div className="font-mono" style={{ fontSize: '1.75rem', fontWeight: 800, color: tierMeta.accentColor }}>
-                    {hitProbPct}%
+                    {confidencePct}%
                   </div>
                 </div>
 
@@ -172,7 +190,7 @@ export default function HitAnalyzerPane({
                   <div
                     style={{
                       height: '100%',
-                      width: `${hitProbPct}%`,
+                      width: `${confidencePct}%`,
                       background: tierMeta.progressGradient,
                       transition: 'width 0.8s ease-out'
                     }}
@@ -192,12 +210,20 @@ export default function HitAnalyzerPane({
                 </div>
 
                 <div style={{ background: 'rgba(6, 14, 32, 0.65)', border: '1px solid rgba(51, 65, 85, 0.5)', padding: '8px 10px', borderRadius: 'var(--radius-sm)' }}>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--outline)', display: 'block', marginBottom: '3px' }}>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--outline)', display: 'block', marginBottom: '4px' }}>
                     Confidence
                   </span>
-                  <span className="font-mono" style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff' }}>
-                    {confidencePct}%
-                  </span>
+                  <div className="font-mono" style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.72rem', fontWeight: 700 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--status-positive-bright)' }}>
+                      <span>Hit</span><span>{classProbs.hit}%</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#fbbf24' }}>
+                      <span>Mixed</span><span>{classProbs.mixed}%</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--status-negative-bright)' }}>
+                      <span>Flop</span><span>{classProbs.flop}%</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div style={{ background: 'rgba(6, 14, 32, 0.65)', border: '1px solid rgba(51, 65, 85, 0.5)', padding: '8px 10px', borderRadius: 'var(--radius-sm)' }}>

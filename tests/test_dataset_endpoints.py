@@ -143,5 +143,6 @@ def test_predict_three_tier_response(client):
         assert data["confidence_tier"] == data["prediction_label"]
         assert "decision_band" in data and len(data["decision_band"]) > 0
         assert 0.0 <= data["hit_probability"] <= 1.0
+        assert "class_probabilities" in data and set(data["class_probabilities"].keys()) == {"hit", "mixed", "flop"}
         assert data["features_used_count"] == 393
         assert len(data["similar_games"]) == 3
