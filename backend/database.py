@@ -7,6 +7,7 @@ Persists private studio games and their historical analysis forecasts.
 import os
 import sqlite3
 import json
+from datetime import datetime
 from typing import Dict, Any, List, Optional
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamemetrics.db")

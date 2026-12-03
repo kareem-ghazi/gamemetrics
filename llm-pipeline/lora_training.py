@@ -35,8 +35,11 @@ MAX_EVAL_SAMPLES = 20
 EPOCHS = 1
 BATCH_SIZE = 4
 GRAD_ACCUM = 2
+LEARNING_RATE = 2e-4
 LORA_R = 32
 LORA_ALPHA = 32
+LORA_DROPOUT = 0.05
+MAX_LENGTH = 512
 EVAL_BATCH_SIZE = 16
 TOP_P = 0.9
 TEMPERATURE = 0.7
@@ -141,7 +144,13 @@ def evaluate(model, tokenizer, df_eval, device, label):
             )[0]
             for _, r in batch.iterrows()
         ]
-        inputs = tokenizer(prompts, return_tensors="pt", padding=True).to(device)
+        inputs = tokenizer(
+            prompts,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=MAX_LENGTH,
+        ).to(device)
 
         gen_kwargs = {"max_new_tokens": 64, "pad_token_id": tokenizer.pad_token_id}
         if use_sampling:
@@ -226,7 +235,14 @@ def train():
 
         peft_model = get_peft_model(
             base_model,
-            LoraConfig(r=LORA_R, lora_alpha=LORA_ALPHA, target_modules="all-linear", task_type="CAUSAL_LM"),
+            LoraConfig(
+                r=LORA_R,
+                lora_alpha=LORA_ALPHA,
+                lora_dropout=LORA_DROPOUT,
+                target_modules="all-linear",
+                bias="none",
+                task_type="CAUSAL_LM",
+            ),
         )
         if use_fp16:
             for p in peft_model.parameters():
@@ -236,13 +252,25 @@ def train():
             peft_model.print_trainable_parameters()
 
         train_ds = prepare_dataset(df_train, tokenizer)
+        steps_per_epoch = max(1, int(np.ceil(len(train_ds) / (BATCH_SIZE * GRAD_ACCUM * world_size))))
+        total_steps = steps_per_epoch * EPOCHS
+        warmup_steps = max(2, int(0.05 * total_steps))
+
         ckpt_dir = os.path.join(OUTPUT_DIR, "_checkpoints")
         sft_kwargs = {
             "output_dir": ckpt_dir,
             "num_train_epochs": EPOCHS,
             "per_device_train_batch_size": BATCH_SIZE,
             "gradient_accumulation_steps": GRAD_ACCUM,
+            "learning_rate": LEARNING_RATE,
+            "warmup_steps": warmup_steps,
+            "lr_scheduler_type": "cosine",
+            "max_grad_norm": 1.0,
+            "logging_steps": max(1, min(20, total_steps // 10 or 1)),
             "save_strategy": "no",
+            "max_length": MAX_LENGTH,
+            "gradient_checkpointing": True,
+            "gradient_checkpointing_kwargs": {"use_reentrant": False},
         }
         if SEED != 42:
             sft_kwargs["seed"] = SEED
@@ -251,7 +279,6 @@ def train():
         elif use_bf16:
             sft_kwargs["bf16"] = True
         if is_dist:
-            sft_kwargs["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
             sft_kwargs["ddp_find_unused_parameters"] = False
 
         trainer = SFTTrainer(model=peft_model, train_dataset=train_ds, args=SFTConfig(**sft_kwargs), processing_class=tokenizer)
