@@ -7,7 +7,7 @@ Persists private studio games and their historical analysis forecasts.
 import os
 import sqlite3
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamemetrics.db")
@@ -109,7 +109,7 @@ def get_private_game(game_id: int) -> Optional[Dict[str, Any]]:
 def create_private_game(data: Dict[str, Any], username: str = "guest") -> Dict[str, Any]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         cursor.execute("""
             INSERT INTO private_games (
                 username, name, description, developer, publisher,
@@ -147,7 +147,7 @@ def update_private_game(game_id: int, data: Dict[str, Any]) -> Optional[Dict[str
 
     with get_connection() as conn:
         cursor = conn.cursor()
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         cursor.execute("""
             UPDATE private_games SET
                 name = ?,
@@ -189,7 +189,7 @@ def update_private_game(game_id: int, data: Dict[str, Any]) -> Optional[Dict[str
 def save_game_prediction(game_id: int, prediction_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         json_str = json.dumps(prediction_data)
         cursor.execute("""
             UPDATE private_games SET

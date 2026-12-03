@@ -153,10 +153,10 @@ Please begin with Phase 1. Output the code, explain it briefly, and then output 
 
 #### Phase 6: Testing & Detailed Documentation (tests/ & docs/)
 
-* [ ] Write Pytest unit tests in `tests/test_backend.py` for the FastAPI endpoints and XGBoost inference pipeline logic.
-* [ ] Write frontend component tests using Jest / React Testing Library in `tests/App.test.jsx`.
-* [ ] Create a `README.md` at the root directory containing project setup and execution guides.
-* [ ] Create detailed Markdown documentation inside the `docs/` folder:
+* [x] Write Pytest unit tests in `tests/test_backend.py` for the FastAPI endpoints and XGBoost inference pipeline logic (`15/15` Pytest tests passing across `test_backend.py` and `test_dataset_endpoints.py`).
+* [x] Write frontend component tests using Vitest / React Testing Library in `tests/App.test.jsx` (`3/3` passing).
+* [x] Create a `README.md` at the root directory containing project setup and execution guides.
+* [x] Create detailed Markdown documentation inside the `docs/` folder:
   * `docs/architecture.md`: System design and data flow breakdown.
   * `docs/ml_pipeline.md`: Feature engineering, target creation, and XGBoost training details.
   * `docs/llm_pipeline.md`: Evaluation of baselines, standard FP16/BF16 LoRA setup, and multi-GPU Kaggle T4 fine-tuning.
