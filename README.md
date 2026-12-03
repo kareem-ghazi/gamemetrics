@@ -56,19 +56,13 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 2. Run the ML Pipeline *(Optional — trained artifacts already included)*
+### 2. Start the FastAPI Backend
 ```powershell
-.venv\Scripts\python.exe ml-pipeline\data_prep.py
-.venv\Scripts\python.exe ml-pipeline\xgboost_train.py
+cd backend
+python main.py
 ```
 
-### 3. Start the FastAPI Backend
-```powershell
-.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
-```
-Interactive Swagger API docs: `http://127.0.0.1:8000/docs`
-
-### 4. Start the React Frontend
+### 3. Start the React Frontend
 ```powershell
 cd frontend
 npm install
@@ -76,18 +70,11 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
-### 5. Standalone Static Prototype *(No Backend Required)*
-```powershell
-cd frontend-static
-npm install
-npm run dev
-```
-
 ## Running Tests
 
 ### Backend & ML Tests (Pytest)
 ```powershell
-.venv\Scripts\pytest.exe tests\test_dataset_endpoints.py tests\test_backend.py -v
+pytest tests\test_dataset_endpoints.py tests\test_backend.py -v
 ```
 
 ### Frontend Component Tests (Vitest + React Testing Library)
