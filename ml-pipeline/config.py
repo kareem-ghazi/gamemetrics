@@ -1,5 +1,5 @@
 import re
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Tuple
 import pandas as pd
 
 # FX exchange rates to convert non-USD prices to USD
@@ -39,9 +39,31 @@ MIN_GENRE_COUNT: int = 20
 MIN_CATEGORY_COUNT: int = 30
 TOP_N_TAGS: int = 250
 MIN_REVIEWS_THRESHOLD: int = 50
-HIT_APPROVAL_THRESHOLD: float = 0.80
+# Gray-zone contrast target thresholds:
+#   approval_rate >= HIT_APPROVAL_THRESHOLD  -> 1 (Clear Hit)
+#   approval_rate <  FLOP_APPROVAL_THRESHOLD -> 0 (Clear Flop)
+#   in between                               -> -1 (Borderline / Gray Zone, excluded from binary fit)
+HIT_APPROVAL_THRESHOLD: float = 0.92
+FLOP_APPROVAL_THRESHOLD: float = 0.55
+
+# 3-Tier Confidence gating bounds on predicted Hit probability:
+CONFIDENCE_HIT_THRESHOLD: float = 0.65
+CONFIDENCE_FLOP_THRESHOLD: float = 0.35
 
 INVALID_TOKENS = {"", "nan", "unknown", "none", "null", "[]", "['']"}
+
+
+def classify_confidence_tier(
+    hit_probability: float,
+    hit_threshold: float = CONFIDENCE_HIT_THRESHOLD,
+    flop_threshold: float = CONFIDENCE_FLOP_THRESHOLD,
+) -> Tuple[int, str]:
+    """Maps predicted Hit probability to 3-tier classification: 1='Hit', 0='Flop', -1='Borderline'."""
+    if hit_probability >= hit_threshold:
+        return 1, "Hit"
+    if hit_probability <= flop_threshold:
+        return 0, "Flop"
+    return -1, "Borderline"
 
 
 def calculate_steam_rating_text(approval_rate: float, total_reviews: int) -> str:

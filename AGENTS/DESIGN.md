@@ -174,10 +174,10 @@ The palette is engineered for prolonged data analysis sessions under low-light c
 - **Secondary Atmospheric Blue (`#2a475e`):** Structural anchor used for secondary button fills, passive borders, and table headers.
 
 ### Telemetry & Sentiment Semantic Status Tiers
-- **Breakout / Overwhelmingly Positive (>=80% Score):** `#10b981` (Emerald Base) / `#4ade80` (Luminous Highlight).
-- **Sustained / Very Positive (65–79% Score):** `#38bdf8` (Vibrant Sky Cyan).
-- **Mixed / Volatile (45–64% Score):** `#f59e0b` (Amber Glow).
-- **Underperforming / Flop / Negative (<45% Score):** `#f43f5e` (Rose Coral).
+- **Clear Hit / Overwhelmingly Positive (>=92% Contrast Target / p>=0.65):** `#10b981` (Emerald Base) / `#4ade80` (Luminous Highlight).
+- **Sustained / Very Positive:** `#38bdf8` (Vibrant Sky Cyan).
+- **Borderline / Gray-Zone Mixed (55–91% Historical / 0.35 < p < 0.65 Confidence Band):** `#f59e0b` (Amber Glow / `#fbbf24` Text).
+- **Clear Flop / Market Underperformer (<55% Contrast Target / p<=0.35):** `#f43f5e` (Rose Coral).
 
 ### Functional Borders & Glows
 - Passive dividers: `rgba(51, 65, 85, 0.6)`.
@@ -247,11 +247,11 @@ The design system employs a **Soft** shape language (`roundedness: 1`), giving U
 - Active segment: `#2a475e` backplate, illuminated cyan text, and a micro 2px Steam Cyan accent bar anchored at the bottom edge.
 - Inactive segments: Text in `#94a3b8`, transitions to `#e2e8f0` upon hover.
 
-### ML Hit-Prediction Cards
+### ML Hit-Prediction Cards (3-Tier Confidence + Gray-Zone Contrast)
 - Composed of three functional zones:
-  1. **Header:** Title, AppID in `JetBrains Mono` (`label-sm`), publisher tag, and release timeframe.
-  2. **Predictive Gauge:** Multi-point radar graph or a segmented score bar featuring semantic color fill (e.g., `#10b981` for Hit probability >=80%).
-  3. **Telemetry Matrix:** 3-column micro-grid displaying Steam CCU projections, wishlist velocity multiplier, and model confidence rating with standard deviation.
+  1. **Header:** Title, AppID in `JetBrains Mono` (`label-sm`), publisher tag, and 3-tier banner (`COMMERCIAL HIT` emerald for `p >= 0.65`, `BORDERLINE / MIXED` amber for `0.35 < p < 0.65`, `MARKET UNDERPERFORMER` rose for `p <= 0.35`) with decision-band subcaption.
+  2. **Predictive Gauge:** Segmented probability progress bar featuring semantic tier fill (`#10b981` emerald for Hit, `#fbbf24` amber for Borderline, `#f43f5e` rose for Flop).
+  3. **Telemetry Matrix:** 3-column micro-grid displaying projected Steam rating tier, directional probability confidence %, and inference latency (`ms`).
 - Background uses a subtle diagonal surface gradient from `#1b2838` to `#171a21` with a `1px` border of `rgba(51, 65, 85, 0.5)`.
 
 ### Telemetry Metric Pills & Badges

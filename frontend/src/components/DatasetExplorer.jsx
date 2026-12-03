@@ -4,6 +4,7 @@ import {
   ChevronLeft, ChevronRight, RotateCcw, X, Monitor, Apple, Terminal,
   CheckCircle2, XCircle, Tag, Sliders, BarChart2, BookOpen, Layers
 } from 'lucide-react';
+import { getHitTierMeta } from '../utils/tierUtils';
 
 const API_BASE = 'http://127.0.0.1:8000';
 
@@ -253,7 +254,16 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: 'var(--status-positive-bright)', width: '5px', height: '5px' }} />
-                  Hits (≥80%)
+                  Hits (≥92%)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setHitFilter('-1'); setPage(0); }}
+                  className={`segmented-tab ${hitFilter === '-1' ? 'active' : ''}`}
+                  style={{ fontSize: '0.76rem', padding: '5px 12px' }}
+                >
+                  <span className="pulsating-dot" style={{ backgroundColor: '#fbbf24', width: '5px', height: '5px' }} />
+                  Borderline (55–91%)
                 </button>
                 <button
                   type="button"
@@ -262,7 +272,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: 'var(--status-negative-bright)', width: '5px', height: '5px' }} />
-                  Flops (&lt;80%)
+                  Flops (&lt;55%)
                 </button>
               </div>
             </div>
@@ -478,12 +488,17 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                           {g.name}
                         </h3>
                       </div>
-                      <span
-                        className={`badge-pill ${g.is_hit === 1 ? 'badge-overwhelmingly-positive' : 'badge-negative'}`}
-                        style={{ fontSize: '0.68rem', padding: '2px 8px', flexShrink: 0 }}
-                      >
-                        {g.is_hit === 1 ? 'HIT' : 'FLOP'}
-                      </span>
+                      {(() => {
+                        const meta = getHitTierMeta(g.is_hit);
+                        return (
+                          <span
+                            className={`badge-pill ${meta.badgeClass}`}
+                            style={{ fontSize: '0.68rem', padding: '2px 8px', flexShrink: 0 }}
+                          >
+                            {meta.shortLabel}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <p style={{ fontSize: '0.78rem', color: 'var(--outline)', marginBottom: '0.75rem' }}>
@@ -694,13 +709,19 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                     <span className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 700, letterSpacing: '0.04em' }}>
                       APPID: {d.appid}
                     </span>
-                    <span
-                      className={`badge-pill ${d.is_hit === 1 ? 'badge-overwhelmingly-positive' : 'badge-negative'}`}
-                      style={{ fontSize: '0.7rem', padding: '2px 8px' }}
-                    >
-                      {d.is_hit === 1 ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                      <span>{d.is_hit === 1 ? 'COMMERCIAL HIT' : 'UNDERPERFORMER'}</span>
-                    </span>
+                    {(() => {
+                      const dMeta = getHitTierMeta(d.is_hit);
+                      const Icon = d.is_hit === 1 ? CheckCircle2 : (d.is_hit === -1 ? AlertCircle : XCircle);
+                      return (
+                        <span
+                          className={`badge-pill ${dMeta.badgeClass}`}
+                          style={{ fontSize: '0.7rem', padding: '2px 8px' }}
+                        >
+                          <Icon size={12} />
+                          <span>{dMeta.bannerLabel}</span>
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   <button

@@ -4,6 +4,7 @@ import {
   CheckCircle2, XCircle, Monitor, Apple, Terminal, RefreshCw,
   Sparkles, AlertCircle
 } from 'lucide-react';
+import { getHitTierMeta } from '../utils/tierUtils';
 
 const API_BASE = 'http://127.0.0.1:8000';
 
@@ -328,16 +329,20 @@ export default function PrivateProjectsCollection({
                       </h3>
                     </div>
 
-                    {/* Commercial Viability Badge */}
-                    {pred ? (
-                      <span
-                        className={`badge-pill ${isHit ? 'badge-overwhelmingly-positive' : 'badge-negative'}`}
-                        style={{ fontSize: '0.68rem', padding: '2px 8px' }}
-                      >
-                        {isHit ? <CheckCircle2 size={11} /> : <XCircle size={11} />}
-                        <span>{isHit ? 'HIT' : 'FLOP'} ({hitProbPct}%)</span>
-                      </span>
-                    ) : (
+                    {/* 3-Tier Commercial Viability Badge */}
+                    {pred ? (() => {
+                      const tierMeta = getHitTierMeta(pred.is_hit, pred.prediction_label);
+                      const TierIcon = pred.is_hit === 1 ? CheckCircle2 : (pred.is_hit === -1 ? AlertCircle : XCircle);
+                      return (
+                        <span
+                          className={`badge-pill ${tierMeta.badgeClass}`}
+                          style={{ fontSize: '0.68rem', padding: '2px 8px' }}
+                        >
+                          <TierIcon size={11} />
+                          <span>{tierMeta.shortLabel} ({hitProbPct}%)</span>
+                        </span>
+                      );
+                    })() : (
                       <span className="badge-pill badge-mixed" style={{ fontSize: '0.65rem', padding: '2px 7px' }}>
                         <Clock size={11} />
                         <span>UNANALYZED</span>

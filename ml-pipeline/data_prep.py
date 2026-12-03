@@ -19,7 +19,7 @@ if __name__ == "__main__":
     sys.modules["data_prep"] = sys.modules[__name__]
 
 from config import (
-    MIN_REVIEWS_THRESHOLD, HIT_APPROVAL_THRESHOLD,
+    MIN_REVIEWS_THRESHOLD, HIT_APPROVAL_THRESHOLD, FLOP_APPROVAL_THRESHOLD,
     calculate_steam_rating_text
 )
 from cleaner import (
@@ -48,9 +48,20 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
         for ar, tr in zip(df["approval_rate"], df["total_reviews"])
     ]
 
-    df["is_hit"] = np.where(df["approval_rate"] >= HIT_APPROVAL_THRESHOLD, 1, 0).astype(int)
-    hits = int(df["is_hit"].sum())
-    print(f"Target Distribution: {hits:,} Hits ({hits / len(df):.1%}), {len(df) - hits:,} Non-Hits ({(len(df) - hits) / len(df):.1%}).")
+    # 3-tier gray-zone contrast labeling: 1 = Clear Hit, 0 = Clear Flop, -1 = Borderline gray zone
+    df["is_hit"] = np.where(
+        df["approval_rate"] >= HIT_APPROVAL_THRESHOLD,
+        1,
+        np.where(df["approval_rate"] < FLOP_APPROVAL_THRESHOLD, 0, -1),
+    ).astype(int)
+    hits = int((df["is_hit"] == 1).sum())
+    flops = int((df["is_hit"] == 0).sum())
+    borderline = int((df["is_hit"] == -1).sum())
+    print(
+        f"3-Tier Target Distribution (Hit>={HIT_APPROVAL_THRESHOLD:.0%}, Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
+        f"{hits:,} Hits ({hits / len(df):.1%}), {flops:,} Flops ({flops / len(df):.1%}), "
+        f"{borderline:,} Borderline Gray-Zone ({borderline / len(df):.1%})."
+    )
 
     df = compute_vibe_scores_dataframe(df)
     return df

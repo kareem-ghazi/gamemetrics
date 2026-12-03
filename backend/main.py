@@ -40,6 +40,14 @@ for p in [PROJECT_ROOT, ML_PIPELINE_DIR, LLM_PIPELINE_DIR, BACKEND_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from config import (
+    HIT_APPROVAL_THRESHOLD,
+    FLOP_APPROVAL_THRESHOLD,
+    CONFIDENCE_HIT_THRESHOLD,
+    CONFIDENCE_FLOP_THRESHOLD,
+    classify_confidence_tier,
+)
+
 # Load environment variables
 load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 
@@ -52,6 +60,9 @@ class AppState:
     feature_transformer: Optional[Any] = None
     training_features: List[str] = []
     price_scaler: Optional[Any] = None
+    hit_threshold: float = CONFIDENCE_HIT_THRESHOLD
+    flop_threshold: float = CONFIDENCE_FLOP_THRESHOLD
+    model_metrics: Dict[str, Any] = {}
     
     # LLM State
     llm_tokenizer: Optional[Any] = None
@@ -244,12 +255,19 @@ def initialize_ml_models():
     state.xgb_model = artifact["model"]
     state.feature_transformer = artifact["transformer"]
     state.training_features = artifact["training_features"]
+    state.model_metrics = artifact.get("metrics", {}) or {}
+    state.hit_threshold = float(state.model_metrics.get("confidence_hit_threshold", CONFIDENCE_HIT_THRESHOLD))
+    state.flop_threshold = float(state.model_metrics.get("confidence_flop_threshold", CONFIDENCE_FLOP_THRESHOLD))
 
     if os.path.exists(scaler_path):
         with open(scaler_path, "rb") as f:
             state.price_scaler = pickle.load(f)
 
-    print(f"Loaded XGBoost classifier ({len(state.training_features)} features, early stop best iter: {artifact['metrics'].get('best_iteration')}).")
+    print(
+        f"Loaded XGBoost classifier ({len(state.training_features)} features, "
+        f"3-tier thresholds: flop<={state.flop_threshold:.2f}, hit>={state.hit_threshold:.2f}, "
+        f"early stop best iter: {state.model_metrics.get('best_iteration')})."
+    )
 
 
 def initialize_llm():
@@ -429,10 +447,12 @@ class SimilarGame(BaseModel):
 
 class PredictionResponse(BaseModel):
     game_name: str
-    is_hit: int = Field(..., description="1 = Hit (approval >= 80%), 0 = Flop")
-    prediction_label: str = Field(..., description="'Hit' or 'Flop'")
-    hit_probability: float = Field(..., description="Model probability [0.0, 1.0] of being a Hit")
-    confidence_score: float = Field(..., description="Prediction confidence [0.5, 1.0]")
+    is_hit: int = Field(..., description="1 = Clear Hit, 0 = Clear Flop, -1 = Borderline gray-zone")
+    prediction_label: str = Field(..., description="'Hit', 'Flop', or 'Borderline'")
+    confidence_tier: str = Field(..., description="3-tier label: 'Hit', 'Flop', or 'Borderline'")
+    decision_band: str = Field(..., description="Confidence band explanation for the 3-tier classification")
+    hit_probability: float = Field(..., description="Model probability [0.0, 1.0] of being a Clear Hit")
+    confidence_score: float = Field(..., description="Directional probability confidence [0.5, 1.0]")
     projected_rating_tier: str = Field(..., description="Projected Steam review rating tier")
     vibe_scores: VibeScores
     vibe_scores_source: str = Field(..., description="'lora_adapter' or 'heuristic_fallback'")
@@ -628,31 +648,27 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Feature transformation error: {str(e)}")
 
-    # 5. Execute Hit Classifier / Ensemble Prediction
+    # 5. Execute 3-Tier Confidence + Gray-Zone Contrast Prediction
     try:
-        pred_val = int(state.xgb_model.predict(X)[0])
         proba_val = float(state.xgb_model.predict_proba(X)[0][1])
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Model prediction error: {str(e)}")
 
-    label = "Hit" if pred_val == 1 else "Flop"
-    confidence = proba_val if pred_val == 1 else (1.0 - proba_val)
-
-    # 6. Project Steam Rating Tier
+    pred_val, label = classify_confidence_tier(
+        proba_val,
+        hit_threshold=state.hit_threshold,
+        flop_threshold=state.flop_threshold,
+    )
+    confidence = max(proba_val, 1.0 - proba_val)
     if pred_val == 1:
-        if proba_val >= 0.90:
-            rating_tier = "Overwhelmingly Positive"
-        elif proba_val >= 0.80:
-            rating_tier = "Very Positive"
-        else:
-            rating_tier = "Positive"
+        decision_band = f"High-Confidence Hit (p >= {state.hit_threshold:.2f})"
+        rating_tier = "Overwhelmingly Positive" if proba_val >= 0.85 else "Very Positive"
+    elif pred_val == 0:
+        decision_band = f"High-Confidence Flop (p <= {state.flop_threshold:.2f})"
+        rating_tier = "Mostly Negative" if proba_val <= 0.15 else "Mixed"
     else:
-        if proba_val >= 0.40:
-            rating_tier = "Mixed"
-        elif proba_val >= 0.20:
-            rating_tier = "Mostly Negative"
-        else:
-            rating_tier = "Overwhelmingly Negative"
+        decision_band = f"Borderline / Mixed ({state.flop_threshold:.2f} < p < {state.hit_threshold:.2f})"
+        rating_tier = "Mostly Positive" if proba_val >= 0.52 else "Mixed"
 
     # 7. Find 3 Similar Historical Games
     similar = find_similar_games(
@@ -669,6 +685,8 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
         game_name=name,
         is_hit=pred_val,
         prediction_label=label,
+        confidence_tier=label,
+        decision_band=decision_band,
         hit_probability=round(proba_val, 4),
         confidence_score=round(confidence, 4),
         projected_rating_tier=rating_tier,
@@ -770,7 +788,7 @@ def list_dataset_games(
     query: Optional[str] = Query(None, description="Search keyword in title, developer, or publisher"),
     genre: Optional[str] = Query(None, description="Filter by genre"),
     rating_text: Optional[str] = Query(None, description="Filter by Steam rating text"),
-    is_hit: Optional[int] = Query(None, ge=0, le=1, description="Filter by Hit (1) or Flop (0)"),
+    is_hit: Optional[int] = Query(None, ge=-1, le=1, description="Filter by Clear Hit (1), Clear Flop (0), or Borderline (-1)"),
     split: Optional[str] = Query(None, description="Filter by split (all, train, valid, test)"),
     price_bracket: Optional[str] = Query(None, description="Filter by price tier (free, budget, mid, premium)"),
     sort_by: Optional[str] = Query("reviews_desc", description="Sort field and direction")
@@ -897,13 +915,33 @@ def get_metadata():
         "valid": int((state.dataset_df["split"] == "valid").sum()) if "split" in state.dataset_df.columns else 0,
         "test": int((state.dataset_df["split"] == "test").sum()) if "split" in state.dataset_df.columns else 0
     }
-    
+    tier_counts = {
+        "hit": int((state.dataset_df["is_hit"] == 1).sum()),
+        "borderline": int((state.dataset_df["is_hit"] == -1).sum()),
+        "flop": int((state.dataset_df["is_hit"] == 0).sum()),
+    }
+
     return {
         "total_games": len(state.dataset_df),
         "primary_genres": [g for g in genres if g and g != "unknown"],
         "rating_tiers": rating_tiers,
         "price_brackets": ["Free ($0.00)", "Budget ($0.01 - $9.99)", "Mid-Tier ($10.00 - $29.99)", "Premium ($30.00+)"],
-        "split_counts": split_counts
+        "split_counts": split_counts,
+        "tier_counts": tier_counts,
+        "thresholds": {
+            "hit_approval": HIT_APPROVAL_THRESHOLD,
+            "flop_approval": FLOP_APPROVAL_THRESHOLD,
+            "confidence_hit": state.hit_threshold,
+            "confidence_flop": state.flop_threshold,
+        },
+        "model_metrics": {
+            "architecture": state.model_metrics.get("architecture"),
+            "accuracy": state.model_metrics.get("accuracy"),
+            "contrast_accuracy": state.model_metrics.get("contrast_accuracy"),
+            "roc_auc": state.model_metrics.get("roc_auc"),
+            "selective_coverage": state.model_metrics.get("selective_coverage"),
+            "active_features_count": state.model_metrics.get("active_features_count"),
+        },
     }
 
 

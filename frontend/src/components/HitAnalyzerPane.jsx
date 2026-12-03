@@ -1,5 +1,6 @@
 import React from 'react';
-import { Trophy, CheckCircle2, XCircle, TrendingUp, Cpu, BarChart3, ShieldAlert } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle, AlertCircle, TrendingUp, Cpu, BarChart3, ShieldAlert } from 'lucide-react';
+import { getHitTierMeta } from '../utils/tierUtils';
 
 export default function HitAnalyzerPane({
   active,
@@ -7,7 +8,7 @@ export default function HitAnalyzerPane({
   result,
   loading
 }) {
-  const isHit = result?.is_hit === 1;
+  const tierMeta = getHitTierMeta(result?.is_hit, result?.prediction_label);
   const hitProbPct = result && typeof result.hit_probability === 'number'
     ? (result.hit_probability * 100).toFixed(1)
     : (result?.hit_probability != null ? (Number(result.hit_probability) * 100).toFixed(1) : '0.0');
@@ -22,7 +23,7 @@ export default function HitAnalyzerPane({
     ? rawDuration.toFixed(1)
     : (Number(rawDuration || 14.2)).toFixed(1);
 
-  const ratingTier = result?.projected_rating_tier || result?.rating_text || (isHit ? 'Very Positive' : 'Mixed');
+  const ratingTier = result?.projected_rating_tier || result?.rating_text || (result?.is_hit === 1 ? 'Very Positive' : 'Mixed');
 
   const getRatingBadgeClass = (ratingText) => {
     const r = (ratingText || '').toLowerCase();
@@ -111,45 +112,57 @@ export default function HitAnalyzerPane({
                 }}
               />
               <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)' }}>
-                Forecasting market hit potential across 194 continuous dimensions...
+                Forecasting 3-tier hit confidence across 411 tabular &amp; NLP features...
               </p>
             </div>
           ) : result ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {/* Hit / Flop Hero Banner */}
+              {/* 3-Tier Confidence Hero Banner */}
               <div
                 style={{
-                  background: isHit ? 'rgba(16, 185, 129, 0.08)' : 'rgba(244, 63, 94, 0.08)',
-                  border: `1px solid ${isHit ? 'var(--status-positive-border)' : 'var(--status-negative-border)'}`,
+                  background: tierMeta.bgTint,
+                  border: `1px solid ${tierMeta.borderColor}`,
                   borderRadius: 'var(--radius-sm)',
                   padding: '1rem',
-                  boxShadow: `0 4px 15px ${isHit ? 'var(--status-positive-glow)' : 'var(--status-negative-glow)'}`
+                  boxShadow: `0 4px 15px ${tierMeta.glowColor}`
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {isHit ? (
+                    {result.is_hit === 1 ? (
                       <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-positive)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <CheckCircle2 size={16} />
+                      </div>
+                    ) : result.is_hit === -1 ? (
+                      <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-warning)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <AlertCircle size={16} />
                       </div>
                     ) : (
                       <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-negative)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <XCircle size={16} />
                       </div>
                     )}
-                    <span
-                      style={{
-                        fontSize: '1.1rem',
-                        fontWeight: 800,
-                        letterSpacing: '0.02em',
-                        color: isHit ? 'var(--status-positive-bright)' : 'var(--status-negative-bright)'
-                      }}
-                    >
-                      {isHit ? 'COMMERCIAL HIT' : 'MARKET UNDERPERFORMER'}
-                    </span>
+                    <div>
+                      <span
+                        style={{
+                          fontSize: '1.05rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.02em',
+                          color: tierMeta.accentColor,
+                          display: 'block'
+                        }}
+                      >
+                        {tierMeta.bannerLabel}
+                      </span>
+                      {result.decision_band && (
+                        <span style={{ fontSize: '0.7rem', color: 'var(--on-surface-variant)', display: 'block' }}>
+                          {result.decision_band}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="font-mono" style={{ fontSize: '1.75rem', fontWeight: 800, color: isHit ? 'var(--status-positive-bright)' : 'var(--status-negative-bright)' }}>
+                  <div className="font-mono" style={{ fontSize: '1.75rem', fontWeight: 800, color: tierMeta.accentColor }}>
                     {hitProbPct}%
                   </div>
                 </div>
@@ -160,9 +173,7 @@ export default function HitAnalyzerPane({
                     style={{
                       height: '100%',
                       width: `${hitProbPct}%`,
-                      background: isHit
-                        ? 'linear-gradient(90deg, #10b981 0%, #4ade80 100%)'
-                        : 'linear-gradient(90deg, #e11d48 0%, #f43f5e 100%)',
+                      background: tierMeta.progressGradient,
                       transition: 'width 0.8s ease-out'
                     }}
                   />
@@ -223,9 +234,14 @@ export default function HitAnalyzerPane({
                         <span style={{ fontSize: '0.825rem', fontWeight: 700, color: '#fff' }}>
                           #{idx + 1} {sg.name}
                         </span>
-                        <span className={`badge-pill ${sg.is_hit === 1 ? 'badge-overwhelmingly-positive' : 'badge-negative'}`} style={{ fontSize: '0.65rem', padding: '1px 6px' }}>
-                          {sg.is_hit === 1 ? 'HIT' : 'FLOP'}
-                        </span>
+                        {(() => {
+                          const sgMeta = getHitTierMeta(sg.is_hit);
+                          return (
+                            <span className={`badge-pill ${sgMeta.badgeClass}`} style={{ fontSize: '0.65rem', padding: '1px 6px' }}>
+                              {sgMeta.shortLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div style={{ display: 'flex', gap: '6px', fontSize: '0.72rem', color: 'var(--outline)', flexWrap: 'wrap' }}>
                         <span>by {sg.developer}</span>

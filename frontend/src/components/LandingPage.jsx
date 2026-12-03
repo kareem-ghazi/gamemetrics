@@ -89,25 +89,25 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--status-positive-bright)', marginBottom: '4px' }}>
-            85%+
+            93.0%
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
-            Overall Accuracy
+            3-Tier Contrast Accuracy
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-            85% accuracy score on unseen test split
+            93.0% accuracy &amp; 0.947 ROC-AUC on confident split
           </div>
         </div>
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: '#c084fc', marginBottom: '4px' }}>
-            194
+            411
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
-            Market Variables
+            Market &amp; NLP Features
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-            Tags, categories, genres & pricing
+            OOF encodings, TF-IDF/SVD, tags &amp; vibe signals
           </div>
         </div>
 
@@ -170,7 +170,7 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
             </p>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem', color: 'var(--outline)' }}>
               <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <CheckCircle2 size={14} style={{ color: 'var(--status-positive-bright)' }} /> Commercial Hit vs Flop classification
+                <CheckCircle2 size={14} style={{ color: 'var(--status-positive-bright)' }} /> 3-Tier Hit / Borderline / Flop classification
               </li>
               <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <CheckCircle2 size={14} style={{ color: 'var(--status-positive-bright)' }} /> Projected community reception tier

@@ -14,6 +14,7 @@ import re
 import json
 import time
 import shutil
+import inspect
 import argparse
 import logging
 from datetime import timedelta
@@ -431,6 +432,30 @@ def evaluate_model_on_dataset(
     }
 
 
+def disable_incompatible_peft_torchao(verbose: bool = True) -> None:
+    """Prevents peft from raising ImportError on unsupported preinstalled torchao (<0.16.0) during unquantized LoRA."""
+    import importlib
+
+    try:
+        import peft.import_utils as peft_import_utils
+        peft_import_utils.is_torchao_available()
+    except ImportError as exc:
+        if verbose:
+            print(f"Notice: Ignoring incompatible preinstalled torchao for standard FP16/BF16 LoRA ({exc}).")
+        _disabled = lambda: False  # noqa: E731
+        for mod_name in (
+            "peft.import_utils",
+            "peft.tuners.lora.torchao",
+            "peft.utils.quantization_utils",
+        ):
+            try:
+                mod = importlib.import_module(mod_name)
+                if hasattr(mod, "is_torchao_available"):
+                    setattr(mod, "is_torchao_available", _disabled)
+            except ImportError:
+                continue
+
+
 def detect_precision_config() -> Tuple[bool, bool, torch.dtype, str]:
     """Selects native BF16 on Ampere/Ada+ or FP16 on Turing (e.g. Kaggle Tesla T4)."""
     if not torch.cuda.is_available():
@@ -472,271 +497,277 @@ def run_lora_training(
         torch.cuda.set_device(local_rank)
         device = f"cuda:{local_rank}"
         if not dist.is_initialized():
-            dist.init_process_group(backend="nccl", timeout=timedelta(minutes=30))
+            pg_kwargs: Dict[str, Any] = {"backend": "nccl", "timeout": timedelta(minutes=30)}
+            if "device_id" in inspect.signature(dist.init_process_group).parameters:
+                pg_kwargs["device_id"] = torch.device(device)
+            dist.init_process_group(**pg_kwargs)
     else:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    set_seed(seed)
-    resolved_output = resolve_output_dir(output_dir)
-    if is_main:
-        os.makedirs(resolved_output, exist_ok=True)
-    if is_distributed:
-        dist.barrier()
+    try:
+        set_seed(seed)
+        resolved_output = resolve_output_dir(output_dir)
+        if is_main:
+            os.makedirs(resolved_output, exist_ok=True)
+        if is_distributed:
+            dist.barrier()
 
-    use_bf16, use_fp16, model_dtype, precision_desc = detect_precision_config()
-    sample_desc = f"{max_train_samples:,} samples" if max_train_samples else "Full Dataset (all samples)"
+        use_bf16, use_fp16, model_dtype, precision_desc = detect_precision_config()
+        sample_desc = f"{max_train_samples:,} samples" if max_train_samples else "Full Dataset (all samples)"
 
-    if is_main:
-        gpu_names = (
-            [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
-            if torch.cuda.is_available() else ["CPU"]
+        if is_main:
+            gpu_names = (
+                [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
+                if torch.cuda.is_available() else ["CPU"]
+            )
+            print("==================================================================")
+            print("      STEAM HIT PREDICTOR - PHASE 3: STANDARD LORA FINE-TUNING   ")
+            print("==================================================================")
+            print(f"Base Model:             {model_id}")
+            print(f"Quantization:           None (Standard FP16/BF16 LoRA)")
+            print(f"Mixed Precision:        {precision_desc}")
+            print(f"Compute Devices:        {world_size}x {gpu_names[0]} ({gpu_names})")
+            print(f"Distributed Mode:       {'DDP (torchrun)' if is_distributed else 'Single Device'}")
+            print(f"LoRA Config:            r={lora_r}, alpha={lora_alpha}, target='all-linear'")
+            print(f"Training Epochs:        {epochs}")
+            print(f"Training Dataset:       {sample_desc} from {data_dir}")
+            print(f"Sampling Parameters:    top_p={top_p}, temperature={temperature}")
+            print(f"Target Output Adapter:  {resolved_output}")
+            print("==================================================================\n")
+
+        # 1. Load Data Splits
+        df_train = load_cleaned_data_split(
+            data_dir=data_dir, split="train", max_samples=max_train_samples, seed=seed, verbose=is_main
         )
-        print("==================================================================")
-        print("      STEAM HIT PREDICTOR - PHASE 3: STANDARD LORA FINE-TUNING   ")
-        print("==================================================================")
-        print(f"Base Model:             {model_id}")
-        print(f"Quantization:           None (Standard FP16/BF16 LoRA)")
-        print(f"Mixed Precision:        {precision_desc}")
-        print(f"Compute Devices:        {world_size}x {gpu_names[0]} ({gpu_names})")
-        print(f"Distributed Mode:       {'DDP (torchrun)' if is_distributed else 'Single Device'}")
-        print(f"LoRA Config:            r={lora_r}, alpha={lora_alpha}, target='all-linear'")
-        print(f"Training Epochs:        {epochs}")
-        print(f"Training Dataset:       {sample_desc} from {data_dir}")
-        print(f"Sampling Parameters:    top_p={top_p}, temperature={temperature}")
-        print(f"Target Output Adapter:  {resolved_output}")
-        print("==================================================================\n")
-
-    # 1. Load Data Splits
-    df_train = load_cleaned_data_split(
-        data_dir=data_dir, split="train", max_samples=max_train_samples, seed=seed, verbose=is_main
-    )
-    df_eval = load_cleaned_data_split(
-        data_dir=data_dir, split="test", max_samples=max_eval_samples, seed=seed, verbose=is_main
-    )
-
-    # 2. Pre-fetch Tokenizer & Base Model on Rank 0 first to avoid HF Hub race under DDP
-    if is_distributed and not is_main:
-        dist.barrier()
-
-    tokenizer = AutoTokenizer.from_pretrained(model_id, token=hf_token)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-    tokenizer.padding_side = "right"
-
-    if is_main:
-        print(f"Loading base model '{model_id}' in {model_dtype} on {device} (no quantization)...")
-    base_model = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        dtype=model_dtype,
-        token=hf_token,
-    ).to(device)
-
-    if is_distributed and is_main:
-        dist.barrier()
-
-    if hasattr(base_model, "generation_config") and base_model.generation_config is not None:
-        base_model.generation_config.top_p = top_p
-        base_model.generation_config.temperature = temperature
-        base_model.generation_config.do_sample = True
-
-    # 4. Before Fine-Tuning Evaluation (Rank 0 only)
-    before_metrics = None
-    if is_main:
-        before_metrics = evaluate_model_on_dataset(
-            model=base_model,
-            tokenizer=tokenizer,
-            df_eval=df_eval,
-            device=device,
-            top_p=top_p,
-            temperature=temperature,
-            eval_batch_size=eval_batch_size,
-            label="Before Fine-Tuning (Base Model)",
+        df_eval = load_cleaned_data_split(
+            data_dir=data_dir, split="test", max_samples=max_eval_samples, seed=seed, verbose=is_main
         )
 
-    if is_distributed:
-        dist.barrier()
+        # 2. Pre-fetch Tokenizer & Base Model on Rank 0 first to avoid HF Hub race under DDP
+        if is_distributed and not is_main:
+            dist.barrier()
 
-    # 5. Configure Standard LoRA across Attention + Gated DeltaNet + MLP layers
-    set_seed(seed)
-    peft_config = LoraConfig(
-        r=lora_r,
-        lora_alpha=lora_alpha,
-        target_modules="all-linear",
-        lora_dropout=lora_dropout,
-        bias="none",
-        task_type="CAUSAL_LM",
-    )
+        tokenizer = AutoTokenizer.from_pretrained(model_id, token=hf_token)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.padding_side = "right"
 
-    peft_model = get_peft_model(base_model, peft_config)
-    # Keep trainable LoRA weights in float32 when training with FP16 AMP GradScaler
-    if use_fp16:
-        for param in peft_model.parameters():
-            if param.requires_grad and param.dtype != torch.float32:
-                param.data = param.data.float()
+        if is_main:
+            print(f"Loading base model '{model_id}' in {model_dtype} on {device} (no quantization)...")
+        base_model = AutoModelForCausalLM.from_pretrained(
+            model_id,
+            dtype=model_dtype,
+            token=hf_token,
+        ).to(device)
 
-    if is_main:
-        peft_model.print_trainable_parameters()
+        if is_distributed and is_main:
+            dist.barrier()
 
-    # 6. Build Prompt-Completion Dataset
-    train_hf_ds = prepare_hf_training_dataset(df_train, tokenizer, verbose=is_main)
+        if hasattr(base_model, "generation_config") and base_model.generation_config is not None:
+            base_model.generation_config.top_p = top_p
+            base_model.generation_config.temperature = temperature
+            base_model.generation_config.do_sample = True
 
-    # 7. SFTConfig & SFTTrainer
-    tmp_ckpt_dir = os.path.join(resolved_output, "_checkpoints")
-    if is_main:
-        os.makedirs(tmp_ckpt_dir, exist_ok=True)
-    if is_distributed:
-        dist.barrier()
+        # 4. Before Fine-Tuning Evaluation (Rank 0 only)
+        before_metrics = None
+        if is_main:
+            before_metrics = evaluate_model_on_dataset(
+                model=base_model,
+                tokenizer=tokenizer,
+                df_eval=df_eval,
+                device=device,
+                top_p=top_p,
+                temperature=temperature,
+                eval_batch_size=eval_batch_size,
+                label="Before Fine-Tuning (Base Model)",
+            )
 
-    steps_per_epoch = max(1, int(np.ceil(len(train_hf_ds) / (batch_size * grad_accum * world_size))))
-    total_steps = steps_per_epoch * epochs
-    warmup_steps = max(2, int(0.05 * total_steps))
+        if is_distributed:
+            dist.barrier()
 
-    sft_config = SFTConfig(
-        output_dir=tmp_ckpt_dir,
-        num_train_epochs=epochs,
-        per_device_train_batch_size=batch_size,
-        gradient_accumulation_steps=grad_accum,
-        learning_rate=learning_rate,
-        warmup_steps=warmup_steps,
-        lr_scheduler_type="cosine",
-        max_grad_norm=1.0,
-        logging_steps=max(1, min(20, total_steps // 10 or 1)),
-        save_strategy="no",
-        fp16=use_fp16,
-        bf16=use_bf16,
-        gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False},
-        ddp_find_unused_parameters=False if is_distributed else None,
-        max_length=512,
-        report_to="none",
-        seed=seed,
-    )
-
-    trainer = SFTTrainer(
-        model=peft_model,
-        train_dataset=train_hf_ds,
-        args=sft_config,
-        processing_class=tokenizer,
-    )
-
-    if is_main:
-        eff_batch = batch_size * grad_accum * world_size
-        print(
-            f"\nStarting standard LoRA fine-tuning ({epochs} epochs, {len(df_train):,} games, "
-            f"effective batch={eff_batch}, {total_steps} steps)..."
+        # 5. Configure Standard LoRA across Attention + Gated DeltaNet + MLP layers
+        set_seed(seed)
+        peft_config = LoraConfig(
+            r=lora_r,
+            lora_alpha=lora_alpha,
+            target_modules="all-linear",
+            lora_dropout=lora_dropout,
+            bias="none",
+            task_type="CAUSAL_LM",
         )
 
-    train_start_t = time.time()
-    train_result = trainer.train()
-    training_duration = time.time() - train_start_t
-    train_loss = train_result.training_loss
+        disable_incompatible_peft_torchao(verbose=is_main)
+        peft_model = get_peft_model(base_model, peft_config)
+        # Keep trainable LoRA weights in float32 when training with FP16 AMP GradScaler
+        if use_fp16:
+            for param in peft_model.parameters():
+                if param.requires_grad and param.dtype != torch.float32:
+                    param.data = param.data.float()
 
-    if torch.cuda.is_available():
-        peak_gb = torch.cuda.max_memory_allocated(device) / (1024 ** 3)
-        print(f"[Rank {rank}/{world_size}] {torch.cuda.get_device_name(device)} ({device}) Peak VRAM: {peak_gb:.2f} GB")
+        if is_main:
+            peft_model.print_trainable_parameters()
 
-    trainer.accelerator.wait_for_everyone()
+        # 6. Build Prompt-Completion Dataset
+        train_hf_ds = prepare_hf_training_dataset(df_train, tokenizer, verbose=is_main)
 
-    if is_main:
-        print(f"Fine-tuning complete in {training_duration:.2f}s! Final Training Loss: {train_loss:.4f}")
-        shutil.rmtree(tmp_ckpt_dir, ignore_errors=True)
+        # 7. SFTConfig & SFTTrainer
+        tmp_ckpt_dir = os.path.join(resolved_output, "_checkpoints")
+        if is_main:
+            os.makedirs(tmp_ckpt_dir, exist_ok=True)
+        if is_distributed:
+            dist.barrier()
 
-    # 8. Save Adapter, Tokenizer & Run After Evaluation (Rank 0)
-    summary = None
-    if is_main:
-        unwrapped_model = trainer.accelerator.unwrap_model(trainer.model)
-        print(f"\nSaving fine-tuned LoRA adapter to: '{resolved_output}'...")
-        unwrapped_model.save_pretrained(resolved_output)
-        tokenizer.save_pretrained(resolved_output)
+        steps_per_epoch = max(1, int(np.ceil(len(train_hf_ds) / (batch_size * grad_accum * world_size))))
+        total_steps = steps_per_epoch * epochs
+        warmup_steps = max(2, int(0.05 * total_steps))
 
-        if not is_running_on_kaggle():
-            root_adapter_dir = os.path.dirname(resolved_output)
-            unwrapped_model.save_pretrained(root_adapter_dir)
-            tokenizer.save_pretrained(root_adapter_dir)
-            print(f"Saved adapter artifacts to: '{root_adapter_dir}' and '{resolved_output}'")
-
-        after_metrics = evaluate_model_on_dataset(
-            model=unwrapped_model,
-            tokenizer=tokenizer,
-            df_eval=df_eval,
-            device=device,
-            top_p=top_p,
-            temperature=temperature,
-            eval_batch_size=eval_batch_size,
-            label="After Fine-Tuning (Standard LoRA Adapter)",
+        sft_config = SFTConfig(
+            output_dir=tmp_ckpt_dir,
+            num_train_epochs=epochs,
+            per_device_train_batch_size=batch_size,
+            gradient_accumulation_steps=grad_accum,
+            learning_rate=learning_rate,
+            warmup_steps=warmup_steps,
+            lr_scheduler_type="cosine",
+            max_grad_norm=1.0,
+            logging_steps=max(1, min(20, total_steps // 10 or 1)),
+            save_strategy="no",
+            fp16=use_fp16,
+            bf16=use_bf16,
+            gradient_checkpointing=True,
+            gradient_checkpointing_kwargs={"use_reentrant": False},
+            ddp_find_unused_parameters=False if is_distributed else None,
+            max_length=512,
+            report_to="none",
+            seed=seed,
         )
 
-        mae_diff = before_metrics["mae"] - after_metrics["mae"]
-        acc_diff = after_metrics["accuracy_within_tolerance_pct"] - before_metrics["accuracy_within_tolerance_pct"]
-
-        print("\n==================================================================")
-        print("            STANDARD LORA BEFORE VS AFTER IMPROVEMENT REPORT      ")
-        print("==================================================================")
-        print(f"{'Metric':<32} | {'Before (Base)':<15} | {'After (LoRA)':<15} | {'Improvement'}")
-        print("-" * 78)
-        print(
-            f"{'JSON Schema Validity':<32} | {before_metrics['validity_rate_pct']:>13.1f}% | "
-            f"{after_metrics['validity_rate_pct']:>13.1f}% | "
-            f"{after_metrics['validity_rate_pct'] - before_metrics['validity_rate_pct']:>+10.1f}%"
+        trainer = SFTTrainer(
+            model=peft_model,
+            train_dataset=train_hf_ds,
+            args=sft_config,
+            processing_class=tokenizer,
         )
-        print(
-            f"{'Mean Absolute Error (MAE)':<32} | {before_metrics['mae']:>15.2f} | "
-            f"{after_metrics['mae']:>15.2f} | {-mae_diff:>+11.2f} (lower is better)"
-        )
-        print(
-            f"{'Accuracy (+/- 2.0 tolerance)':<32} | {before_metrics['accuracy_within_tolerance_pct']:>13.1f}% | "
-            f"{after_metrics['accuracy_within_tolerance_pct']:>13.1f}% | {acc_diff:>+10.1f}%"
-        )
-        print("==================================================================\n")
 
-        summary = {
-            "model_id": model_id,
-            "method": "LoRA (Standard Precision, No Quantization)",
-            "quantization": "None",
-            "precision": precision_desc,
-            "bf16": use_bf16,
-            "fp16": use_fp16,
-            "world_size": world_size,
-            "distributed_ddp": is_distributed,
-            "lora_rank": lora_r,
-            "lora_alpha": lora_alpha,
-            "lora_dropout": lora_dropout,
-            "target_modules": "all-linear",
-            "top_p": top_p,
-            "temperature": temperature,
-            "eval_batch_size": eval_batch_size,
-            "training_epochs": epochs,
-            "training_samples": len(df_train),
-            "evaluation_samples": len(df_eval),
-            "final_train_loss": round(float(train_loss), 4),
-            "training_duration_sec": round(training_duration, 2),
-            "adapter_save_path": resolved_output,
-            "before_finetuning": before_metrics,
-            "after_finetuning": after_metrics,
-            "improvement": {
-                "mae_reduction": round(float(mae_diff), 2),
-                "accuracy_gain_pct": round(float(acc_diff), 2),
-                "validity_gain_pct": round(
-                    float(after_metrics["validity_rate_pct"] - before_metrics["validity_rate_pct"]), 2
-                ),
-            },
-        }
+        if is_main:
+            eff_batch = batch_size * grad_accum * world_size
+            print(
+                f"\nStarting standard LoRA fine-tuning ({epochs} epochs, {len(df_train):,} games, "
+                f"effective batch={eff_batch}, {total_steps} steps)..."
+            )
 
-        results_dir = os.path.join(
-            "/kaggle/working" if is_running_on_kaggle() else CURRENT_DIR,
-            "baseline_results",
-        )
-        os.makedirs(results_dir, exist_ok=True)
-        results_path = os.path.join(results_dir, "lora_training_results.json")
-        with open(results_path, "w", encoding="utf-8") as f:
-            json.dump(summary, f, indent=2)
-        print(f"Saved complete evaluation report to: '{results_path}'")
+        train_start_t = time.time()
+        train_result = trainer.train()
+        training_duration = time.time() - train_start_t
+        train_loss = train_result.training_loss
 
-    trainer.accelerator.wait_for_everyone()
-    if is_distributed and dist.is_initialized():
-        dist.destroy_process_group()
+        if torch.cuda.is_available():
+            peak_gb = torch.cuda.max_memory_allocated(device) / (1024 ** 3)
+            print(f"[Rank {rank}/{world_size}] {torch.cuda.get_device_name(device)} ({device}) Peak VRAM: {peak_gb:.2f} GB")
 
-    return summary
+        trainer.accelerator.wait_for_everyone()
+
+        if is_main:
+            print(f"Fine-tuning complete in {training_duration:.2f}s! Final Training Loss: {train_loss:.4f}")
+            shutil.rmtree(tmp_ckpt_dir, ignore_errors=True)
+
+        # 8. Save Adapter, Tokenizer & Run After Evaluation (Rank 0)
+        summary = None
+        if is_main:
+            unwrapped_model = trainer.accelerator.unwrap_model(trainer.model)
+            print(f"\nSaving fine-tuned LoRA adapter to: '{resolved_output}'...")
+            unwrapped_model.save_pretrained(resolved_output)
+            tokenizer.save_pretrained(resolved_output)
+
+            if not is_running_on_kaggle():
+                root_adapter_dir = os.path.dirname(resolved_output)
+                unwrapped_model.save_pretrained(root_adapter_dir)
+                tokenizer.save_pretrained(root_adapter_dir)
+                print(f"Saved adapter artifacts to: '{root_adapter_dir}' and '{resolved_output}'")
+
+            after_metrics = evaluate_model_on_dataset(
+                model=unwrapped_model,
+                tokenizer=tokenizer,
+                df_eval=df_eval,
+                device=device,
+                top_p=top_p,
+                temperature=temperature,
+                eval_batch_size=eval_batch_size,
+                label="After Fine-Tuning (Standard LoRA Adapter)",
+            )
+
+            mae_diff = before_metrics["mae"] - after_metrics["mae"]
+            acc_diff = after_metrics["accuracy_within_tolerance_pct"] - before_metrics["accuracy_within_tolerance_pct"]
+
+            print("\n==================================================================")
+            print("            STANDARD LORA BEFORE VS AFTER IMPROVEMENT REPORT      ")
+            print("==================================================================")
+            print(f"{'Metric':<32} | {'Before (Base)':<15} | {'After (LoRA)':<15} | {'Improvement'}")
+            print("-" * 78)
+            print(
+                f"{'JSON Schema Validity':<32} | {before_metrics['validity_rate_pct']:>13.1f}% | "
+                f"{after_metrics['validity_rate_pct']:>13.1f}% | "
+                f"{after_metrics['validity_rate_pct'] - before_metrics['validity_rate_pct']:>+10.1f}%"
+            )
+            print(
+                f"{'Mean Absolute Error (MAE)':<32} | {before_metrics['mae']:>15.2f} | "
+                f"{after_metrics['mae']:>15.2f} | {-mae_diff:>+11.2f} (lower is better)"
+            )
+            print(
+                f"{'Accuracy (+/- 2.0 tolerance)':<32} | {before_metrics['accuracy_within_tolerance_pct']:>13.1f}% | "
+                f"{after_metrics['accuracy_within_tolerance_pct']:>13.1f}% | {acc_diff:>+10.1f}%"
+            )
+            print("==================================================================\n")
+
+            summary = {
+                "model_id": model_id,
+                "method": "LoRA (Standard Precision, No Quantization)",
+                "quantization": "None",
+                "precision": precision_desc,
+                "bf16": use_bf16,
+                "fp16": use_fp16,
+                "world_size": world_size,
+                "distributed_ddp": is_distributed,
+                "lora_rank": lora_r,
+                "lora_alpha": lora_alpha,
+                "lora_dropout": lora_dropout,
+                "target_modules": "all-linear",
+                "top_p": top_p,
+                "temperature": temperature,
+                "eval_batch_size": eval_batch_size,
+                "training_epochs": epochs,
+                "training_samples": len(df_train),
+                "evaluation_samples": len(df_eval),
+                "final_train_loss": round(float(train_loss), 4),
+                "training_duration_sec": round(training_duration, 2),
+                "adapter_save_path": resolved_output,
+                "before_finetuning": before_metrics,
+                "after_finetuning": after_metrics,
+                "improvement": {
+                    "mae_reduction": round(float(mae_diff), 2),
+                    "accuracy_gain_pct": round(float(acc_diff), 2),
+                    "validity_gain_pct": round(
+                        float(after_metrics["validity_rate_pct"] - before_metrics["validity_rate_pct"]), 2
+                    ),
+                },
+            }
+
+            results_dir = os.path.join(
+                "/kaggle/working" if is_running_on_kaggle() else CURRENT_DIR,
+                "baseline_results",
+            )
+            os.makedirs(results_dir, exist_ok=True)
+            results_path = os.path.join(results_dir, "lora_training_results.json")
+            with open(results_path, "w", encoding="utf-8") as f:
+                json.dump(summary, f, indent=2)
+            print(f"Saved complete evaluation report to: '{results_path}'")
+
+        trainer.accelerator.wait_for_everyone()
+        return summary
+
+    finally:
+        if is_distributed and dist.is_initialized():
+            dist.destroy_process_group()
 
 
 def main():

@@ -81,3 +81,67 @@ def test_games_sorting(client):
     data = res.json()
     revs = [g["total_reviews"] for g in data["games"]]
     assert revs == sorted(revs, reverse=True)
+
+def test_games_three_tier_filtering(client):
+    res_meta = client.get("/metadata")
+    assert res_meta.status_code == 200
+    meta = res_meta.json()
+    assert "tier_counts" in meta
+    tc = meta["tier_counts"]
+    assert tc["hit"] + tc["borderline"] + tc["flop"] == 27810
+    assert tc["hit"] > 0 and tc["borderline"] > 0 and tc["flop"] > 0
+    assert meta["thresholds"]["hit_approval"] == 0.92
+    assert meta["thresholds"]["flop_approval"] == 0.55
+
+    for tier_val in (1, -1, 0):
+        res = client.get(f"/games?is_hit={tier_val}&limit=5")
+        assert res.status_code == 200
+        data = res.json()
+        assert data["total"] > 0
+        for g in data["games"]:
+            assert g["is_hit"] == tier_val
+
+
+def test_predict_three_tier_response(client):
+    payloads = [
+        {
+            "name": "Chrono Pixel Knights",
+            "description": "A retro 16-bit tactical RPG with deep branching lore, hand-crafted turn-based combat, and classic pixel art.",
+            "developer": "Supergiant Games",
+            "publisher": "Supergiant Games",
+            "genres": "RPG;Indie;Strategy",
+            "categories": "Single-player;Steam Achievements;Steam Cloud",
+            "steamspy_tags": "RPG;Pixel Graphics;Great Soundtrack;Tactical",
+            "platforms": "windows;mac;linux",
+            "price": 19.99,
+            "english": 1,
+            "required_age": 0,
+            "achievements": 30,
+        },
+        {
+            "name": "Echoes of Valoria",
+            "description": "A deeply atmospheric tactical roguelike deckbuilder with rich lore, hand-drawn art, and intense boss fights.",
+            "developer": "Independent Studio",
+            "publisher": "Independent Studio",
+            "primary_genre": "RPG",
+            "genres": "RPG;Strategy;Indie",
+            "categories": "Single-player;Steam Achievements;Steam Cloud",
+            "steamspy_tags": "Roguelike;Deckbuilder;Dark Fantasy;Turn-Based",
+            "platforms": "windows;mac",
+            "price": 19.99,
+            "english": 1,
+            "required_age": 0,
+            "achievements": 25,
+        },
+    ]
+    for payload in payloads:
+        res = client.post("/predict", json=payload)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["is_hit"] in (-1, 0, 1)
+        assert data["prediction_label"] in ("Hit", "Flop", "Borderline")
+        assert data["confidence_tier"] == data["prediction_label"]
+        assert "decision_band" in data and len(data["decision_band"]) > 0
+        assert 0.0 <= data["hit_probability"] <= 1.0
+        assert data["features_used_count"] == 411
+        assert len(data["similar_games"]) == 3

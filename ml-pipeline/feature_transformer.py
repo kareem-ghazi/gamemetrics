@@ -298,18 +298,37 @@ class SteamFeatureTransformer:
         self.engineered_cols = list(self.ENG_STATIC_COLS)
 
         has_targets = "is_hit" in df.columns and len(df) >= 20
-        y = df["is_hit"].astype(int).values if has_targets else None
-        if y is not None and len(np.unique(y)) >= 2:
-            self.global_hit_mean = float(np.mean(y))
+        raw_y = df["is_hit"].astype(int).values if has_targets else None
+        labeled_mask = np.isin(raw_y, [0, 1]) if raw_y is not None else np.zeros(0, dtype=bool)
+        labeled_idx = np.where(labeled_mask)[0]
+        unlabeled_idx = np.where(~labeled_mask)[0]
+        if raw_y is not None and len(labeled_idx) >= 20 and len(np.unique(raw_y[labeled_idx])) >= 2:
+            y_lab = raw_y[labeled_idx]
+            self.global_hit_mean = float(np.mean(y_lab))
             skf = StratifiedKFold(n_splits=self.n_folds, shuffle=True, random_state=self.random_state)
-            splits = list(skf.split(np.zeros(len(y)), y))
+            splits_sub = list(skf.split(np.zeros(len(y_lab)), y_lab))
 
             token_map = self._get_entity_token_map(df, tag_tokens)
             for name, smooth, include_max_cnt in self.entity_te_specs:
-                enc_map, cnt_map, oof_m, oof_mx, oof_c = self._fit_and_oof_entity_te(
-                    token_map[name], y, splits, smooth=smooth
+                toks_all = token_map[name]
+                toks_lab = [toks_all[i] for i in labeled_idx]
+                enc_map, cnt_map, oof_m_lab, oof_mx_lab, oof_c_lab = self._fit_and_oof_entity_te(
+                    toks_lab, y_lab, splits_sub, smooth=smooth
                 )
                 self.entity_te_maps[name] = (enc_map, cnt_map)
+
+                oof_m = np.full(len(df), self.global_hit_mean, dtype=float)
+                oof_mx = np.full(len(df), self.global_hit_mean, dtype=float)
+                oof_c = np.zeros(len(df), dtype=float)
+                oof_m[labeled_idx] = oof_m_lab
+                oof_mx[labeled_idx] = oof_mx_lab
+                oof_c[labeled_idx] = oof_c_lab
+                if len(unlabeled_idx) > 0:
+                    um, umx, uc = self._apply_entity_te([toks_all[i] for i in unlabeled_idx], enc_map, cnt_map)
+                    oof_m[unlabeled_idx] = um
+                    oof_mx[unlabeled_idx] = umx
+                    oof_c[unlabeled_idx] = uc
+
                 oof_overrides[f"oof_{name}_te_mean"] = np.round(oof_m, 5)
                 self.engineered_cols.append(f"oof_{name}_te_mean")
                 if include_max_cnt:
@@ -328,17 +347,30 @@ class SteamFeatureTransformer:
             M_tr = hstack([W_tr, C_tr]).tocsr()
             D_tr = self.vd_desc.fit_transform(desc_only)
 
-            oof_lr = np.full(len(y), self.global_hit_mean, dtype=float)
-            oof_nb = np.full(len(y), self.global_hit_mean, dtype=float)
-            oof_desc = np.full(len(y), self.global_hit_mean, dtype=float)
-            for f_tr, f_val in splits:
-                oof_lr[f_val] = LogisticRegression(max_iter=1000, C=1.2).fit(M_tr[f_tr], y[f_tr]).predict_proba(M_tr[f_val])[:, 1]
-                oof_nb[f_val] = ComplementNB(alpha=0.8).fit(M_tr[f_tr], y[f_tr]).predict_proba(M_tr[f_val])[:, 1]
-                oof_desc[f_val] = LogisticRegression(max_iter=1000, C=0.8).fit(D_tr[f_tr], y[f_tr]).predict_proba(D_tr[f_val])[:, 1]
+            M_lab = M_tr[labeled_idx]
+            D_lab = D_tr[labeled_idx]
+            oof_lr_lab = np.full(len(y_lab), self.global_hit_mean, dtype=float)
+            oof_nb_lab = np.full(len(y_lab), self.global_hit_mean, dtype=float)
+            oof_desc_lab = np.full(len(y_lab), self.global_hit_mean, dtype=float)
+            for f_tr, f_val in splits_sub:
+                oof_lr_lab[f_val] = LogisticRegression(max_iter=1000, C=1.2).fit(M_lab[f_tr], y_lab[f_tr]).predict_proba(M_lab[f_val])[:, 1]
+                oof_nb_lab[f_val] = ComplementNB(alpha=0.8).fit(M_lab[f_tr], y_lab[f_tr]).predict_proba(M_lab[f_val])[:, 1]
+                oof_desc_lab[f_val] = LogisticRegression(max_iter=1000, C=0.8).fit(D_lab[f_tr], y_lab[f_tr]).predict_proba(D_lab[f_val])[:, 1]
 
-            self.lr_full = LogisticRegression(max_iter=1000, C=1.2).fit(M_tr, y)
-            self.nb_full = ComplementNB(alpha=0.8).fit(M_tr, y)
-            self.lr_desc = LogisticRegression(max_iter=1000, C=0.8).fit(D_tr, y)
+            self.lr_full = LogisticRegression(max_iter=1000, C=1.2).fit(M_lab, y_lab)
+            self.nb_full = ComplementNB(alpha=0.8).fit(M_lab, y_lab)
+            self.lr_desc = LogisticRegression(max_iter=1000, C=0.8).fit(D_lab, y_lab)
+
+            oof_lr = np.full(len(df), self.global_hit_mean, dtype=float)
+            oof_nb = np.full(len(df), self.global_hit_mean, dtype=float)
+            oof_desc = np.full(len(df), self.global_hit_mean, dtype=float)
+            oof_lr[labeled_idx] = oof_lr_lab
+            oof_nb[labeled_idx] = oof_nb_lab
+            oof_desc[labeled_idx] = oof_desc_lab
+            if len(unlabeled_idx) > 0:
+                oof_lr[unlabeled_idx] = self.lr_full.predict_proba(M_tr[unlabeled_idx])[:, 1]
+                oof_nb[unlabeled_idx] = self.nb_full.predict_proba(M_tr[unlabeled_idx])[:, 1]
+                oof_desc[unlabeled_idx] = self.lr_desc.predict_proba(D_tr[unlabeled_idx])[:, 1]
 
             oof_overrides["nlp_lr_prob"] = np.round(oof_lr, 5)
             oof_overrides["nlp_nb_prob"] = np.round(oof_nb, 5)

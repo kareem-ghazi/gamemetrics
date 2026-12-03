@@ -41,6 +41,7 @@ from sklearn.ensemble import (
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
+    balanced_accuracy_score,
     classification_report,
     confusion_matrix,
     f1_score,
@@ -66,6 +67,12 @@ for p in [CURRENT_DIR, PARENT_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from config import (
+    HIT_APPROVAL_THRESHOLD,
+    FLOP_APPROVAL_THRESHOLD,
+    CONFIDENCE_HIT_THRESHOLD,
+    CONFIDENCE_FLOP_THRESHOLD,
+)
 from data_prep import prepare_data, load_prepared_data
 from ensemble_model import FoldBaggedPredictor, SteamHitEnsembleClassifier
 
@@ -112,11 +119,45 @@ def _evaluate_probs(y_true: np.ndarray, probs: np.ndarray, threshold: float = 0.
     clipped = np.clip(probs, 1e-6, 1.0 - 1e-6)
     return {
         "accuracy": float(accuracy_score(y_true, preds)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_true, preds)),
         "precision": float(precision_score(y_true, preds, zero_division=0)),
         "recall": float(recall_score(y_true, preds, zero_division=0)),
         "f1_score": float(f1_score(y_true, preds, zero_division=0)),
         "roc_auc": float(roc_auc_score(y_true, clipped)),
         "log_loss": float(log_loss(y_true, clipped)),
+    }
+
+
+def _evaluate_3tier_confidence(
+    y_true: np.ndarray,
+    probs: np.ndarray,
+    hit_th: float = CONFIDENCE_HIT_THRESHOLD,
+    flop_th: float = CONFIDENCE_FLOP_THRESHOLD,
+) -> Dict[str, Any]:
+    """Evaluates 3-tier selective confidence accuracy (deciding p >= hit_th or p <= flop_th)."""
+    decided_mask = (probs >= hit_th) | (probs <= flop_th)
+    borderline_count = int((~decided_mask).sum())
+    if int(decided_mask.sum()) == 0:
+        return {
+            "accuracy": 0.0,
+            "balanced_accuracy": 0.0,
+            "f1_score": 0.0,
+            "coverage": 0.0,
+            "decided_count": 0,
+            "borderline_count": borderline_count,
+            "total_count": int(len(y_true)),
+        }
+    y_dec = y_true[decided_mask]
+    p_dec = probs[decided_mask]
+    preds_dec = (p_dec >= hit_th).astype(int)
+    return {
+        "accuracy": float(accuracy_score(y_dec, preds_dec)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_dec, preds_dec)),
+        "f1_score": float(f1_score(y_dec, preds_dec, zero_division=0)),
+        "coverage": float(decided_mask.mean()),
+        "decided_count": int(decided_mask.sum()),
+        "borderline_count": borderline_count,
+        "total_count": int(len(y_true)),
     }
 
 
@@ -216,8 +257,19 @@ def train_xgboost(
         prepare_data(output_dir=data_dir, model_save_dir=save_dir_abs)
 
     print(f"Loading prepared splits from: '{os.path.dirname(os.path.dirname(train_path))}'...")
-    (train_df, valid_df, test_df), transformer = load_prepared_data(
+    (train_all_df, valid_all_df, test_all_df), transformer = load_prepared_data(
         data_dir=data_dir, transformer_path=transformer_path
+    )
+
+    # Filter out Borderline (-1) gray-zone rows for clean binary contrast training & evaluation
+    train_df = train_all_df[train_all_df["is_hit"].isin([0, 1])].reset_index(drop=True)
+    valid_df = valid_all_df[valid_all_df["is_hit"].isin([0, 1])].reset_index(drop=True)
+    test_df = test_all_df[test_all_df["is_hit"].isin([0, 1])].reset_index(drop=True)
+    print(
+        f"Gray-Zone Contrast Filter (Hit>={HIT_APPROVAL_THRESHOLD:.0%} vs Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
+        f"Train {len(train_df):,}/{len(train_all_df):,} | "
+        f"Valid {len(valid_df):,}/{len(valid_all_df):,} | "
+        f"Test {len(test_df):,}/{len(test_all_df):,}"
     )
 
     feature_cols, matched_exempt = filter_training_features(transformer.feature_names, exempt_features)
@@ -596,18 +648,37 @@ def train_xgboost(
     p_pred_final = ensemble_model.predict_proba(X_test)[:, 1]
     final_at_tuned = _evaluate_probs(y_test, p_pred_final, threshold=sel_th)
     final_at_050 = _evaluate_probs(y_test, p_pred_final, threshold=0.50)
+    tier3_test = _evaluate_3tier_confidence(
+        y_test, p_pred_final, hit_th=CONFIDENCE_HIT_THRESHOLD, flop_th=CONFIDENCE_FLOP_THRESHOLD
+    )
+
+    # Evaluate 3-tier routing distribution across ALL test games (including gray-zone -1)
+    p_all_test = ensemble_model.predict_proba(test_all_df[feature_cols])[:, 1]
+    n_route_hit = int((p_all_test >= CONFIDENCE_HIT_THRESHOLD).sum())
+    n_route_flop = int((p_all_test <= CONFIDENCE_FLOP_THRESHOLD).sum())
+    n_route_border = int(len(p_all_test) - n_route_hit - n_route_flop)
 
     print("\n================ Holdout Test Set Evaluation ================")
     print(f"Selected Ensemble: {sel_label}")
     print(
-        f"Test @ 0.50  -> Acc={final_at_050['accuracy']:.4f} | Prec={final_at_050['precision']:.4f} | "
-        f"Rec={final_at_050['recall']:.4f} | F1={final_at_050['f1_score']:.4f} | "
-        f"ROC-AUC={final_at_050['roc_auc']:.4f} | LogLoss={final_at_050['log_loss']:.4f}"
+        f"Contrast Test @ 0.50  -> Acc={final_at_050['accuracy']:.4f} | BalAcc={final_at_050['balanced_accuracy']:.4f} | "
+        f"F1={final_at_050['f1_score']:.4f} | ROC-AUC={final_at_050['roc_auc']:.4f} | LogLoss={final_at_050['log_loss']:.4f}"
     )
     print(
-        f"Test @ {sel_th:.3f} -> Acc={final_at_tuned['accuracy']:.4f} | Prec={final_at_tuned['precision']:.4f} | "
-        f"Rec={final_at_tuned['recall']:.4f} | F1={final_at_tuned['f1_score']:.4f} | "
-        f"ROC-AUC={final_at_tuned['roc_auc']:.4f} | LogLoss={final_at_tuned['log_loss']:.4f}"
+        f"Contrast Test @ {sel_th:.3f} -> Acc={final_at_tuned['accuracy']:.4f} | BalAcc={final_at_tuned['balanced_accuracy']:.4f} | "
+        f"F1={final_at_tuned['f1_score']:.4f} | ROC-AUC={final_at_tuned['roc_auc']:.4f} | LogLoss={final_at_tuned['log_loss']:.4f}"
+    )
+    print(
+        f"3-Tier Confident Band (p>={CONFIDENCE_HIT_THRESHOLD:.2f} or p<={CONFIDENCE_FLOP_THRESHOLD:.2f}) -> "
+        f"Acc={tier3_test['accuracy']:.4f} | BalAcc={tier3_test['balanced_accuracy']:.4f} | "
+        f"F1={tier3_test['f1_score']:.4f} | Coverage={tier3_test['coverage']:.1%} "
+        f"({tier3_test['decided_count']}/{tier3_test['total_count']})"
+    )
+    print(
+        f"Full-Catalog Routing ({len(p_all_test):,} test games): "
+        f"Hit={n_route_hit:,} ({n_route_hit/len(p_all_test):.1%}) | "
+        f"Borderline={n_route_border:,} ({n_route_border/len(p_all_test):.1%}) | "
+        f"Flop={n_route_flop:,} ({n_route_flop/len(p_all_test):.1%})"
     )
     print("\nClassification Report (@ tuned threshold):")
     print(classification_report(y_test, y_pred_final, target_names=["Flop (0)", "Hit (1)"]))
@@ -623,7 +694,10 @@ def train_xgboost(
     avg_xgb_iter = int(round(np.mean(xgb_num_iters))) if xgb_num_iters else n_estimators
     metrics = {
         "architecture": sel_label,
-        "accuracy": final_at_tuned["accuracy"],
+        "accuracy": tier3_test["accuracy"],
+        "balanced_accuracy": tier3_test["balanced_accuracy"],
+        "contrast_accuracy": final_at_tuned["accuracy"],
+        "contrast_balanced_accuracy": final_at_tuned["balanced_accuracy"],
         "precision": final_at_tuned["precision"],
         "recall": final_at_tuned["recall"],
         "f1_score": final_at_tuned["f1_score"],
@@ -632,6 +706,12 @@ def train_xgboost(
         "accuracy_at_050": final_at_050["accuracy"],
         "f1_at_050": final_at_050["f1_score"],
         "decision_threshold": sel_th,
+        "confidence_hit_threshold": CONFIDENCE_HIT_THRESHOLD,
+        "confidence_flop_threshold": CONFIDENCE_FLOP_THRESHOLD,
+        "hit_approval_threshold": HIT_APPROVAL_THRESHOLD,
+        "flop_approval_threshold": FLOP_APPROVAL_THRESHOLD,
+        "selective_coverage": tier3_test["coverage"],
+        "selective_f1": tier3_test["f1_score"],
         "best_iteration": avg_xgb_iter,
         "best_val_logloss": float(_evaluate_probs(y_val, sel_pv, threshold=sel_th)["log_loss"]),
         "active_features_count": len(feature_cols),

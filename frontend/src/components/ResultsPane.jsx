@@ -1,8 +1,9 @@
 import React from 'react';
 import {
-  Sparkles, Trophy, Cpu, CheckCircle2, XCircle, TrendingUp,
+  Sparkles, Trophy, Cpu, CheckCircle2, XCircle, AlertCircle, TrendingUp,
   BookOpen, Clock, Flame, ShieldAlert, Award, Compass, BarChart3
 } from 'lucide-react';
+import { getHitTierMeta } from '../utils/tierUtils';
 
 export default function ResultsPane({ result, loading }) {
   if (loading) {
@@ -23,7 +24,7 @@ export default function ResultsPane({ result, loading }) {
           Calculating Commercial Forecast...
         </h3>
         <p style={{ color: 'var(--on-surface-variant)', maxWidth: '380px', fontSize: '0.875rem', lineHeight: 1.5 }}>
-          Evaluating 194 market dimensions, multi-label genre indicators, narrative pitch depth, and historical Steam benchmarks...
+          Evaluating 411 market dimensions, OOF target encodings, narrative pitch depth, and historical Steam benchmarks...
         </p>
       </div>
     );
@@ -45,7 +46,7 @@ export default function ResultsPane({ result, loading }) {
     );
   }
 
-  const isHit = result.is_hit === 1;
+  const tierMeta = getHitTierMeta(result.is_hit, result.prediction_label);
   const hitProbPct = (result.hit_probability * 100).toFixed(1);
   const confidencePct = (result.confidence_score * 100).toFixed(1);
 
@@ -67,17 +68,21 @@ export default function ResultsPane({ result, loading }) {
           padding: '1.5rem',
           position: 'relative',
           overflow: 'hidden',
-          border: `1px solid ${isHit ? 'var(--status-positive-border)' : 'var(--status-negative-border)'}`,
-          boxShadow: `0 8px 30px ${isHit ? 'var(--status-positive-glow)' : 'var(--status-negative-glow)'}`
+          border: `1px solid ${tierMeta.borderColor}`,
+          boxShadow: `0 8px 30px ${tierMeta.glowColor}`
         }}
       >
         {/* Top Header Zone */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              {isHit ? (
+              {result.is_hit === 1 ? (
                 <div style={{ background: 'var(--status-positive)', color: '#0b1326', borderRadius: 'var(--radius-full)', padding: '3px', display: 'flex' }}>
                   <CheckCircle2 size={20} />
+                </div>
+              ) : result.is_hit === -1 ? (
+                <div style={{ background: 'var(--status-warning)', color: '#0b1326', borderRadius: 'var(--radius-full)', padding: '3px', display: 'flex' }}>
+                  <AlertCircle size={20} />
                 </div>
               ) : (
                 <div style={{ background: 'var(--status-negative)', color: '#fff', borderRadius: 'var(--radius-full)', padding: '3px', display: 'flex' }}>
@@ -89,10 +94,10 @@ export default function ResultsPane({ result, loading }) {
                   fontSize: '1.5rem',
                   fontWeight: 800,
                   letterSpacing: '0.02em',
-                  color: isHit ? 'var(--status-positive-bright)' : 'var(--status-negative-bright)'
+                  color: tierMeta.accentColor
                 }}
               >
-                {isHit ? 'COMMERCIAL HIT' : 'MARKET UNDERPERFORMER'}
+                {tierMeta.bannerLabel}
               </h2>
             </div>
             <p style={{ fontSize: '0.95rem', fontWeight: 600, color: '#fff' }}>
@@ -106,7 +111,7 @@ export default function ResultsPane({ result, loading }) {
               style={{
                 fontSize: '2.5rem',
                 fontWeight: 800,
-                color: isHit ? 'var(--status-positive-bright)' : 'var(--status-negative-bright)',
+                color: tierMeta.accentColor,
                 lineHeight: 1
               }}
             >
@@ -124,9 +129,7 @@ export default function ResultsPane({ result, loading }) {
             style={{
               height: '100%',
               width: `${hitProbPct}%`,
-              background: isHit
-                ? 'linear-gradient(90deg, #10b981 0%, #4ade80 100%)'
-                : 'linear-gradient(90deg, #e11d48 0%, #f43f5e 100%)',
+              background: tierMeta.progressGradient,
               transition: 'width 0.8s ease-out'
             }}
           />
@@ -142,7 +145,7 @@ export default function ResultsPane({ result, loading }) {
               <span
                 className="pulsating-dot"
                 style={{
-                  backgroundColor: isHit ? 'var(--status-positive-bright)' : 'var(--status-negative-bright)'
+                  backgroundColor: tierMeta.dotColor
                 }}
               />
               <span>{result.projected_rating_tier}</span>
@@ -172,7 +175,7 @@ export default function ResultsPane({ result, loading }) {
               Market Dimensions
             </span>
             <span className="font-mono" style={{ fontSize: '1rem', fontWeight: 600, color: '#fff' }}>
-              {result.features_used_count || 194} Features
+              {result.features_used_count || 411} Features
             </span>
           </div>
         </div>
@@ -302,11 +305,14 @@ export default function ResultsPane({ result, loading }) {
                       {sg.name}
                     </h4>
                   </div>
-                  <span
-                    className={`badge-pill ${sg.is_hit === 1 ? 'badge-overwhelmingly-positive' : 'badge-negative'}`}
-                  >
-                    {sg.is_hit === 1 ? 'HIT' : 'FLOP'}
-                  </span>
+                  {(() => {
+                    const sgMeta = getHitTierMeta(sg.is_hit);
+                    return (
+                      <span className={`badge-pill ${sgMeta.badgeClass}`}>
+                        {sgMeta.shortLabel}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', fontSize: '0.75rem', color: 'var(--outline)', marginBottom: '6px', flexWrap: 'wrap' }}>
