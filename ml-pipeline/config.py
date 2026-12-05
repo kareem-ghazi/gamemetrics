@@ -37,7 +37,7 @@ MIN_GENRE_COUNT: int = 20
 MIN_CATEGORY_COUNT: int = 30
 TOP_N_TAGS: int = 250
 MIN_REVIEWS_THRESHOLD: int = 50
-# 3-Class target approval thresholds:
+
 #   approval_rate >= HIT_APPROVAL_THRESHOLD  -> 1 (Hit)
 #   approval_rate <  FLOP_APPROVAL_THRESHOLD -> 0 (Flop)
 #   in between                               -> -1 (Mixed)

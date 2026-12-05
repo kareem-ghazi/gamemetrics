@@ -73,8 +73,11 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df["is_hit"] = np.where(
         df["approval_rate"] >= HIT_APPROVAL_THRESHOLD,
         1,
-        np.where(df["approval_rate"] < FLOP_APPROVAL_THRESHOLD, 0, -1),
+        np.where(df["approval_rate"] < FLOP_APPROVAL_THRESHOLD,
+        0,
+        -1),
     ).astype(int)
+    
     hits = int((df["is_hit"] == 1).sum())
     flops = int((df["is_hit"] == 0).sum())
     mixed = int((df["is_hit"] == -1).sum())

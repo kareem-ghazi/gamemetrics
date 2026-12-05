@@ -273,7 +273,7 @@ def calculate_game_vibe_scores(row: Union[pd.Series, Dict[str, Any]]) -> Dict[st
 
 
 def compute_vibe_scores_dataframe(df: pd.DataFrame) -> pd.DataFrame:
-    """Applies leak-free pre-release vibe scoring across an entire Steam DataFrame."""
+    """Applies pre-release vibe scoring across an entire Steam DataFrame."""
     df = df.copy()
     names = df["name"] if "name" in df.columns else pd.Series([""] * len(df), index=df.index)
     genres = df["genres"] if "genres" in df.columns else pd.Series([""] * len(df), index=df.index)
