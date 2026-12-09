@@ -66,8 +66,10 @@ def format_prompt(tokenizer, game_name, genres, description, target_scores=None)
         add_generation_prompt=True,
         enable_thinking=False,
     )
+    
     if target_scores is None:
         return prompt, None
+
     completion = json.dumps({k: round(float(target_scores[k]), 1) for k in VIBE_KEYS})
     return prompt, completion
 
@@ -152,7 +154,7 @@ def evaluate(model, tokenizer, df_eval, device, label):
             max_length=MAX_LENGTH,
         ).to(device)
 
-        gen_kwargs = {"max_new_tokens": 64, "pad_token_id": tokenizer.pad_token_id}
+        gen_kwargs = {"max_new_tokens": MAX_LENGTH, "pad_token_id": tokenizer.pad_token_id}
         if use_sampling:
             gen_kwargs.update({"do_sample": True, "top_p": TOP_P, "temperature": TEMPERATURE})
 
