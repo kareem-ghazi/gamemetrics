@@ -89,25 +89,25 @@ export default function LandingPage({ onNavigateToStudio, onNavigateToExplorer }
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--status-positive-bright)', marginBottom: '4px' }}>
-            64.6%
+            60.4%
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
             3-Class Test Accuracy
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-            64.6% accuracy &amp; 0.769 ROC-AUC (XGBoost)
+            60.4% accuracy &amp; 0.717 ROC-AUC (XGBoost)
           </div>
         </div>
 
         <div className="surface-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: '#c084fc', marginBottom: '4px' }}>
-            408
+            130
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
-            Numeric &amp; NLP Features
+            Selected Numeric Features
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-            TF-IDF/SVD, tags, platforms &amp; vibe signals
+            Core metadata, tags, platforms &amp; vibe signals
           </div>
         </div>
 

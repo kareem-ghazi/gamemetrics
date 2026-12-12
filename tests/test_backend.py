@@ -29,7 +29,7 @@ def test_root_and_health_endpoints(client):
     assert root_data["status"] == "healthy"
     assert root_data["app_name"] == "GameMetrics API"
     assert root_data["dataset_records_loaded"] == 27810
-    assert root_data["xgboost_features"] == 408
+    assert root_data["xgboost_features"] == 130
 
     health_res = client.get("/health")
     assert health_res.status_code == 200
@@ -61,7 +61,7 @@ def test_predict_with_vibe_override(client):
     data = res.json()
 
     assert data["vibe_scores_source"] == "user_override"
-    assert data["features_used_count"] == 408
+    assert data["features_used_count"] == 130
     assert data["is_hit"] in (-1, 0, 1)
     assert data["prediction_label"] in ("Hit", "Mixed", "Flop")
     assert 0.0 <= data["confidence_score"] <= 1.0
@@ -158,7 +158,7 @@ def test_xgboost_inference_pipeline_unit(client):
 
     transformed = state.feature_transformer.transform(sample_df)
     X = transformed[state.training_features]
-    assert X.shape == (1, 408)
+    assert X.shape == (1, 130)
 
     probs = state.xgb_model.predict_proba(X)[0]
     assert probs.shape == (3,)

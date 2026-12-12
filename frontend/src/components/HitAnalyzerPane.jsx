@@ -113,7 +113,7 @@ export default function HitAnalyzerPane({
                 }}
               />
               <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)' }}>
-                Predicting Hit / Mixed / Flop across 408 numeric &amp; NLP features...
+                Predicting Hit / Mixed / Flop across 130 selected features...
               </p>
             </div>
           ) : result ? (

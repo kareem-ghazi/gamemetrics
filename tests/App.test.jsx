@@ -23,7 +23,7 @@ describe('HitAnalyzerPane', () => {
       confidence_score: 0.72,
       class_probabilities: { hit: 0.72, mixed: 0.21, flop: 0.07 },
       projected_rating_tier: 'Very Positive',
-      features_used_count: 408,
+      features_used_count: 130,
       inference_duration_ms: 12.4,
       vibe_scores_source: 'lora_adapter',
       similar_games: []
@@ -79,8 +79,8 @@ describe('App Navigation & Overview', () => {
 
     expect(await screen.findByRole('heading', { name: 'GAMEMETRICS' })).toBeInTheDocument();
     expect(screen.getByText('27,810')).toBeInTheDocument();
-    expect(screen.getByText('64.6%')).toBeInTheDocument();
-    expect(screen.getByText('408')).toBeInTheDocument();
+    expect(screen.getByText('60.4%')).toBeInTheDocument();
+    expect(screen.getByText('130')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Launch Developer Studio'));
 

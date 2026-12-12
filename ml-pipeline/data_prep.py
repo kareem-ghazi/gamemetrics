@@ -168,7 +168,7 @@ def build_prepared_games_dataframe(
     for col in tag_cols:
         cols_dict[col] = transformed_features_df[col].astype(int)
 
-    # 9b. Engineered numeric & SVD features
+    # 9b. Remaining numeric features
     for col in transformed_features_df.columns:
         if col not in cols_dict:
             cols_dict[col] = transformed_features_df[col]

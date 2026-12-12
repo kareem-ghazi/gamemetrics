@@ -98,3 +98,4 @@ desktop.ini
 .archive/
 frontend-static/*
 !gamemetrics-llm-finetuning.log
+AGENTS/
