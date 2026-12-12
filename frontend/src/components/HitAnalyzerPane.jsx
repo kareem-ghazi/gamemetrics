@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, CheckCircle2, XCircle, AlertCircle, TrendingUp, Cpu, BarChart3, ShieldAlert } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle, TrendingUp, BarChart3 } from 'lucide-react';
 import { getHitTierMeta } from '../utils/tierUtils';
 
 export default function HitAnalyzerPane({
@@ -12,10 +12,9 @@ export default function HitAnalyzerPane({
   const rawConfidence = Number(result?.confidence_score ?? 0);
   const confidencePct = (rawConfidence * 100).toFixed(1);
 
-  const cp = result?.class_probabilities || { hit: 0, mixed: 0, flop: 0 };
+  const cp = result?.class_probabilities || { hit: 0, flop: 0 };
   const classProbs = {
     hit: (Number(cp.hit || 0) * 100).toFixed(1),
-    mixed: (Number(cp.mixed || 0) * 100).toFixed(1),
     flop: (Number(cp.flop || 0) * 100).toFixed(1)
   };
 
@@ -113,7 +112,7 @@ export default function HitAnalyzerPane({
                 }}
               />
               <p style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)' }}>
-                Predicting Hit / Mixed / Flop across 130 selected features...
+                Predicting Hit / Flop across 130 selected features...
               </p>
             </div>
           ) : result ? (
@@ -133,10 +132,6 @@ export default function HitAnalyzerPane({
                     {result.is_hit === 1 ? (
                       <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-positive)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <CheckCircle2 size={16} />
-                      </div>
-                    ) : result.is_hit === -1 ? (
-                      <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-warning)', color: '#0b1326', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <AlertCircle size={16} />
                       </div>
                     ) : (
                       <div style={{ width: '22px', height: '22px', borderRadius: 'var(--radius-full)', background: 'var(--status-negative)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -194,9 +189,6 @@ export default function HitAnalyzerPane({
                   <div className="font-mono" style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.72rem', fontWeight: 700 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--status-positive-bright)' }}>
                       <span>Hit</span><span>{classProbs.hit}%</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#fbbf24' }}>
-                      <span>Mixed</span><span>{classProbs.mixed}%</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--status-negative-bright)' }}>
                       <span>Flop</span><span>{classProbs.flop}%</span>

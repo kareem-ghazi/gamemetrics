@@ -37,15 +37,14 @@ def select_top_k_features(
     variance_kept = [col for col, keep in zip(sparse, vt.get_support()) if keep]
 
     ranker = xgb.XGBClassifier(
-        objective="multi:softprob",
-        num_class=3,
+        objective="binary:logistic",
         tree_method="hist",
         max_depth=6,
         learning_rate=0.06,
         n_estimators=250,
         subsample=0.8,
         colsample_bytree=0.8,
-        eval_metric="mlogloss",
+        eval_metric="logloss",
         random_state=seed,
     )
     ranker.fit(train_df[core + variance_kept], y_train, verbose=False)
@@ -65,11 +64,11 @@ def select_top_k_features(
 
 
 if __name__ == "__main__":
-    from config import IS_HIT_TO_XGB_TARGET
     from data_prep import load_prepared_data
 
     (train_df, _, _), transformer = load_prepared_data()
-    y_train = train_df["is_hit"].map(IS_HIT_TO_XGB_TARGET).values
+    train_df = train_df[train_df["is_hit"] != -1].copy()
+    y_train = train_df["is_hit"].astype(int).values
     numeric_cols = [c for c in transformer.feature_names if c not in transformer.cat_cols]
     selected, summary = select_top_k_features(train_df, y_train, numeric_cols)
     print("Feature Selection Summary:", summary)

@@ -69,21 +69,19 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
         for ar, tr in zip(df["approval_rate"], df["total_reviews"])
     ]
 
-    # 3-class target labeling: 1 = Hit, -1 = Mixed, 0 = Flop
+    # 3-tier labeling in cleaned_data (Mixed = -1 is dropped during XGBoost training only)
     df["is_hit"] = np.where(
         df["approval_rate"] >= HIT_APPROVAL_THRESHOLD,
         1,
-        np.where(df["approval_rate"] < FLOP_APPROVAL_THRESHOLD,
-        0,
-        -1),
+        np.where(df["approval_rate"] < FLOP_APPROVAL_THRESHOLD, 0, -1),
     ).astype(int)
-    
+
     hits = int((df["is_hit"] == 1).sum())
-    flops = int((df["is_hit"] == 0).sum())
     mixed = int((df["is_hit"] == -1).sum())
+    flops = int((df["is_hit"] == 0).sum())
     print(
-        f"3-Class Target Distribution (Hit>={HIT_APPROVAL_THRESHOLD:.0%}, Mixed {FLOP_APPROVAL_THRESHOLD:.0%}-{HIT_APPROVAL_THRESHOLD:.0%}, Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
-        f"{hits:,} Hits ({hits / len(df):.1%}), {mixed:,} Mixed ({mixed / len(df):.1%}), {flops:,} Flops ({flops / len(df):.1%})."
+        f"Target Distribution (Hit>={HIT_APPROVAL_THRESHOLD:.0%}, Mixed {FLOP_APPROVAL_THRESHOLD:.0%}-{HIT_APPROVAL_THRESHOLD:.0%}, Flop<{FLOP_APPROVAL_THRESHOLD:.0%}): "
+        f"{hits:,} Hits ({hits / len(df):.1%}), {mixed:,} Mixed ({mixed / len(df):.1%}), {flops:,} Flops ({flops / len(df):.1%}) -> {len(df):,} total games."
     )
 
     df = compute_vibe_scores_dataframe(df)

@@ -329,10 +329,10 @@ export default function PrivateProjectsCollection({
                       </h3>
                     </div>
 
-                    {/* 3-Tier Commercial Viability Badge */}
+                    {/* Binary Commercial Viability Badge */}
                     {pred ? (() => {
                       const tierMeta = getHitTierMeta(pred.is_hit, pred.prediction_label);
-                      const TierIcon = pred.is_hit === 1 ? CheckCircle2 : (pred.is_hit === -1 ? AlertCircle : XCircle);
+                      const TierIcon = pred.is_hit === 1 ? CheckCircle2 : XCircle;
                       return (
                         <span
                           className={`badge-pill ${tierMeta.badgeClass}`}

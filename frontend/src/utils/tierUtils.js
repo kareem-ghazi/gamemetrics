@@ -1,12 +1,12 @@
 /**
- * Shared 3-class classification helpers for GameMetrics UI.
+ * Classification badge helpers for GameMetrics UI.
  * Maps is_hit:
  *   1  -> Hit ("COMMERCIAL HIT" / emerald)
- *  -1  -> Mixed ("MIXED RECEPTION" / amber)
+ *  -1  -> Mixed ("MIXED RECEPTION" / amber, Dataset Explorer)
  *   0  -> Flop ("MARKET UNDERPERFORMER" / rose)
  */
 export function getHitTierMeta(isHit, fallbackLabel = '') {
-  if (isHit === 1) {
+  if (isHit === 1 || String(fallbackLabel || '').toLowerCase() === 'hit') {
     return {
       tier: 'Hit',
       shortLabel: 'HIT',

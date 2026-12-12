@@ -1,0 +1,144 @@
+{
+  "model_architecture": "XGBoost (Numeric Binary)",
+  "objective": "binary:logistic",
+  "best_iteration": 795,
+  "training_samples": 13867,
+  "validation_samples": 1734,
+  "test_samples": 1733,
+  "active_features_count": 130,
+  "scale_pos_weight": 0.5573,
+  "hit_approval_threshold": 0.8,
+  "flop_approval_threshold": 0.5,
+  "training_duration_sec": 12.2,
+  "train": {
+    "accuracy": 0.9223,
+    "always_hit_baseline": 0.8972,
+    "balanced_accuracy": 0.7162,
+    "precision": 0.9401,
+    "recall": 0.9756,
+    "f1_score": 0.9575,
+    "roc_auc": 0.9087,
+    "log_loss": 0.2146
+  },
+  "validation": {
+    "accuracy": 0.9158,
+    "always_hit_baseline": 0.8968,
+    "balanced_accuracy": 0.691,
+    "precision": 0.9346,
+    "recall": 0.9743,
+    "f1_score": 0.954,
+    "roc_auc": 0.8578,
+    "log_loss": 0.2455
+  },
+  "test": {
+    "accuracy": 0.9163,
+    "always_hit_baseline": 0.8973,
+    "balanced_accuracy": 0.6897,
+    "precision": 0.9346,
+    "recall": 0.9749,
+    "f1_score": 0.9544,
+    "roc_auc": 0.8374,
+    "log_loss": 0.251,
+    "accuracy_lift_over_baseline": 0.019,
+    "confusion_matrix": {
+      "tn": 72,
+      "fp": 106,
+      "fn": 39,
+      "tp": 1516
+    },
+    "classification_report": {
+      "Flop (0)": {
+        "precision": 0.6486486486486487,
+        "recall": 0.4044943820224719,
+        "f1-score": 0.4982698961937716,
+        "support": 178.0
+      },
+      "Hit (1)": {
+        "precision": 0.9346485819975339,
+        "recall": 0.97491961414791,
+        "f1-score": 0.9543594586087504,
+        "support": 1555.0
+      },
+      "accuracy": 0.9163300634737449,
+      "macro avg": {
+        "precision": 0.7916486153230913,
+        "recall": 0.6897069980851909,
+        "f1-score": 0.726314677401261,
+        "support": 1733.0
+      },
+      "weighted avg": {
+        "precision": 0.9052729396801066,
+        "recall": 0.9163300634737449,
+        "f1-score": 0.9075135601033457,
+        "support": 1733.0
+      }
+    },
+    "predictions": [
+      {
+        "appid": 130,
+        "name": "Half-Life: Blue Shift",
+        "ground_truth": {
+          "is_hit": 1,
+          "label": "Hit"
+        },
+        "predicted": {
+          "is_hit": 1,
+          "label": "Hit",
+          "hit_probability": 0.843
+        }
+      },
+      {
+        "appid": 300,
+        "name": "Day of Defeat: Source",
+        "ground_truth": {
+          "is_hit": 1,
+          "label": "Hit"
+        },
+        "predicted": {
+          "is_hit": 1,
+          "label": "Hit",
+          "hit_probability": 0.7353
+        }
+      },
+      {
+        "appid": 400,
+        "name": "Portal",
+        "ground_truth": {
+          "is_hit": 1,
+          "label": "Hit"
+        },
+        "predicted": {
+          "is_hit": 1,
+          "label": "Hit",
+          "hit_probability": 0.9909
+        }
+      },
+      {
+        "appid": 570,
+        "name": "Dota 2",
+        "ground_truth": {
+          "is_hit": 1,
+          "label": "Hit"
+        },
+        "predicted": {
+          "is_hit": 0,
+          "label": "Flop",
+          "hit_probability": 0.3924
+        }
+      },
+      {
+        "appid": 1510,
+        "name": "Uplink",
+        "ground_truth": {
+          "is_hit": 1,
+          "label": "Hit"
+        },
+        "predicted": {
+          "is_hit": 1,
+          "label": "Hit",
+          "hit_probability": 0.6394
+        }
+      }
+    ]
+  }
+}

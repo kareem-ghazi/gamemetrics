@@ -13,7 +13,6 @@ if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 from main import app, state
-from config import XGB_TARGET_TO_IS_HIT
 
 
 @pytest.fixture(scope="module")
@@ -62,12 +61,12 @@ def test_predict_with_vibe_override(client):
 
     assert data["vibe_scores_source"] == "user_override"
     assert data["features_used_count"] == 130
-    assert data["is_hit"] in (-1, 0, 1)
-    assert data["prediction_label"] in ("Hit", "Mixed", "Flop")
+    assert data["is_hit"] in (0, 1)
+    assert data["prediction_label"] in ("Hit", "Flop")
     assert 0.0 <= data["confidence_score"] <= 1.0
 
     probs = data["class_probabilities"]
-    assert set(probs.keys()) == {"hit", "mixed", "flop"}
+    assert set(probs.keys()) == {"hit", "flop"}
     assert abs(sum(probs.values()) - 1.0) < 0.02
     assert len(data["similar_games"]) == 3
 
@@ -122,8 +121,8 @@ def test_private_games_crud_and_analyze(client):
         analyzed = client.post(f"/api/private-games/{game_id}/analyze")
         assert analyzed.status_code == 200
         pred = analyzed.json()
-        assert pred["prediction_label"] in ("Hit", "Mixed", "Flop")
-        assert set(pred["class_probabilities"].keys()) == {"hit", "mixed", "flop"}
+        assert pred["prediction_label"] in ("Hit", "Flop")
+        assert set(pred["class_probabilities"].keys()) == {"hit", "flop"}
 
         refetched = client.get(f"/api/private-games/{game_id}")
         assert refetched.status_code == 200
@@ -157,10 +156,10 @@ def test_xgboost_inference_pipeline_unit(client):
     }])
 
     transformed = state.feature_transformer.transform(sample_df)
-    X = transformed[state.training_features]
+    X = transformed[state.training_features].astype(float).replace([np.inf, -np.inf], 0.0).fillna(0.0)
     assert X.shape == (1, 130)
 
     probs = state.xgb_model.predict_proba(X)[0]
-    assert probs.shape == (3,)
+    assert probs.shape == (2,)
     assert abs(float(np.sum(probs)) - 1.0) < 1e-5
-    assert XGB_TARGET_TO_IS_HIT[int(np.argmax(probs))] in (-1, 0, 1)
+    assert int(np.argmax(probs)) in (0, 1)

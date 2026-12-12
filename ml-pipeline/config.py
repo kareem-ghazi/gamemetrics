@@ -40,13 +40,10 @@ MIN_REVIEWS_THRESHOLD: int = 50
 
 #   approval_rate >= HIT_APPROVAL_THRESHOLD  -> 1 (Hit)
 #   approval_rate <  FLOP_APPROVAL_THRESHOLD -> 0 (Flop)
-#   in between                               -> -1 (Mixed)
+#   in between                               -> -1 (Mixed, dropped during XGBoost training)
 HIT_APPROVAL_THRESHOLD: float = 0.80
-FLOP_APPROVAL_THRESHOLD: float = 0.60
+FLOP_APPROVAL_THRESHOLD: float = 0.50
 
-# Mapping between cleaned_data `is_hit` values {1, -1, 0} and 3-class XGBoost indices {0, 1, 2}
-IS_HIT_TO_XGB_TARGET: Dict[int, int] = {0: 0, -1: 1, 1: 2}
-XGB_TARGET_TO_IS_HIT: Dict[int, int] = {0: 0, 1: -1, 2: 1}
 IS_HIT_LABELS: Dict[int, str] = {1: "Hit", -1: "Mixed", 0: "Flop"}
 
 INVALID_TOKENS = {"", "nan", "unknown", "none", "null", "[]", "['']"}

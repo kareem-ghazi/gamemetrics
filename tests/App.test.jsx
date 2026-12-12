@@ -8,20 +8,19 @@ import HitAnalyzerPane from '../frontend/src/components/HitAnalyzerPane.jsx';
 import { getHitTierMeta } from '../frontend/src/utils/tierUtils.js';
 
 describe('tierUtils', () => {
-  it('maps 3-class labels to Hit, Mixed, and Flop metadata', () => {
+  it('maps binary labels to Hit and Flop metadata', () => {
     expect(getHitTierMeta(1).bannerLabel).toBe('COMMERCIAL HIT');
-    expect(getHitTierMeta(-1).bannerLabel).toBe('MIXED RECEPTION');
     expect(getHitTierMeta(0).bannerLabel).toBe('MARKET UNDERPERFORMER');
   });
 });
 
 describe('HitAnalyzerPane', () => {
-  it('displays predicted class confidence and 3-class probability distribution', () => {
+  it('displays predicted class confidence and binary probability distribution', () => {
     const prediction = {
       is_hit: 1,
       prediction_label: 'Hit',
       confidence_score: 0.72,
-      class_probabilities: { hit: 0.72, mixed: 0.21, flop: 0.07 },
+      class_probabilities: { hit: 0.72, flop: 0.28 },
       projected_rating_tier: 'Very Positive',
       features_used_count: 130,
       inference_duration_ms: 12.4,
@@ -34,10 +33,8 @@ describe('HitAnalyzerPane', () => {
     expect(screen.getByText('COMMERCIAL HIT')).toBeInTheDocument();
     expect(screen.getAllByText('72.0%').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Hit')).toBeInTheDocument();
-    expect(screen.getByText('Mixed')).toBeInTheDocument();
-    expect(screen.getByText('21.0%')).toBeInTheDocument();
     expect(screen.getByText('Flop')).toBeInTheDocument();
-    expect(screen.getByText('7.0%')).toBeInTheDocument();
+    expect(screen.getByText('28.0%')).toBeInTheDocument();
   });
 });
 
@@ -79,7 +76,7 @@ describe('App Navigation & Overview', () => {
 
     expect(await screen.findByRole('heading', { name: 'GAMEMETRICS' })).toBeInTheDocument();
     expect(screen.getByText('27,810')).toBeInTheDocument();
-    expect(screen.getByText('60.4%')).toBeInTheDocument();
+    expect(screen.getByText('91.6%')).toBeInTheDocument();
     expect(screen.getByText('130')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Launch Developer Studio'));

@@ -91,7 +91,7 @@ def test_games_three_tier_filtering(client):
     assert tc["hit"] + tc["borderline"] + tc["flop"] == 27810
     assert tc["hit"] > 0 and tc["borderline"] > 0 and tc["flop"] > 0
     assert meta["thresholds"]["hit_approval"] == 0.80
-    assert meta["thresholds"]["flop_approval"] == 0.60
+    assert meta["thresholds"]["flop_approval"] == 0.50
 
     for tier_val in (1, -1, 0):
         res = client.get(f"/games?is_hit={tier_val}&limit=5")
@@ -102,7 +102,7 @@ def test_games_three_tier_filtering(client):
             assert g["is_hit"] == tier_val
 
 
-def test_predict_three_tier_response(client):
+def test_predict_binary_response(client):
     payloads = [
         {
             "name": "Chrono Pixel Knights",
@@ -138,11 +138,11 @@ def test_predict_three_tier_response(client):
         res = client.post("/predict", json=payload)
         assert res.status_code == 200
         data = res.json()
-        assert data["is_hit"] in (-1, 0, 1)
-        assert data["prediction_label"] in ("Hit", "Flop", "Mixed")
+        assert data["is_hit"] in (0, 1)
+        assert data["prediction_label"] in ("Hit", "Flop")
         assert data["confidence_tier"] == data["prediction_label"]
         assert "decision_band" in data and len(data["decision_band"]) > 0
         assert 0.0 <= data["hit_probability"] <= 1.0
-        assert "class_probabilities" in data and set(data["class_probabilities"].keys()) == {"hit", "mixed", "flop"}
+        assert "class_probabilities" in data and set(data["class_probabilities"].keys()) == {"hit", "flop"}
         assert data["features_used_count"] == 130
         assert len(data["similar_games"]) == 3

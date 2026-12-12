@@ -263,7 +263,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: '#fbbf24', width: '5px', height: '5px' }} />
-                  Mixed (60–79%)
+                  Mixed (50–79%)
                 </button>
                 <button
                   type="button"
@@ -272,7 +272,7 @@ export default function DatasetExplorer({ onSelectGameForStudio }) {
                   style={{ fontSize: '0.76rem', padding: '5px 12px' }}
                 >
                   <span className="pulsating-dot" style={{ backgroundColor: 'var(--status-negative-bright)', width: '5px', height: '5px' }} />
-                  Flops (&lt;60%)
+                  Flops (&lt;50%)
                 </button>
               </div>
             </div>

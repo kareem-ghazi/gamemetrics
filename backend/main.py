@@ -2,7 +2,7 @@
 """
 GameMetrics - Phase 4: FastAPI Backend Server
 Orchestrates hybrid inference combining fine-tuned LoRA LLM vibe scoring
-and an XGBoost classifier, backed by the 27,810 cleaned Steam games dataset.
+and a binary XGBoost classifier, backed by the 27,810 cleaned Steam games dataset.
 """
 
 import os
@@ -44,7 +44,6 @@ for p in [PROJECT_ROOT, ML_PIPELINE_DIR, LLM_PIPELINE_DIR, BACKEND_DIR]:
 from config import (
     HIT_APPROVAL_THRESHOLD,
     FLOP_APPROVAL_THRESHOLD,
-    XGB_TARGET_TO_IS_HIT,
     IS_HIT_LABELS,
 )
 
@@ -228,7 +227,7 @@ def initialize_ml_models():
         state.price_scaler = pickle.load(f)
 
     print(
-        f"Loaded 3-class XGBoost classifier ({len(state.training_features)} features, "
+        f"Loaded binary XGBoost classifier ({len(state.training_features)} features, "
         f"best iter: {state.model_metrics.get('best_iteration')})."
     )
 
@@ -400,13 +399,13 @@ class SimilarGame(BaseModel):
 
 class PredictionResponse(BaseModel):
     game_name: str
-    is_hit: int = Field(..., description="1 = Hit, -1 = Mixed, 0 = Flop")
-    prediction_label: str = Field(..., description="'Hit', 'Mixed', or 'Flop'")
-    confidence_tier: str = Field(..., description="3-class predicted label: 'Hit', 'Mixed', or 'Flop'")
-    decision_band: str = Field(..., description="Class probability breakdown across Hit, Mixed, and Flop")
+    is_hit: int = Field(..., description="1 = Hit, 0 = Flop")
+    prediction_label: str = Field(..., description="'Hit' or 'Flop'")
+    confidence_tier: str = Field(..., description="Binary predicted label: 'Hit' or 'Flop'")
+    decision_band: str = Field(..., description="Binary Hit vs. Flop classification")
     hit_probability: float = Field(..., description="Predicted probability [0.0, 1.0] of Hit class")
-    confidence_score: float = Field(..., description="Predicted class softmax probability [0.0, 1.0]")
-    class_probabilities: Optional[Dict[str, float]] = Field(default=None, description="Softmax probabilities for hit, mixed, and flop")
+    confidence_score: float = Field(..., description="Predicted class probability [0.0, 1.0]")
+    class_probabilities: Optional[Dict[str, float]] = Field(default=None, description="Predicted probabilities for hit and flop")
     projected_rating_tier: str = Field(..., description="Projected Steam review rating tier")
     vibe_scores: VibeScores
     vibe_scores_source: str = Field(..., description="'lora_adapter' or 'heuristic_fallback'")
@@ -597,28 +596,24 @@ def execute_game_prediction(game_data: Dict[str, Any], vibe_scores_override: Opt
     }
     sample_df = pd.DataFrame([sample_dict])
 
-    # 4. Transform features & predict 3-class probabilities
+    # 4. Transform features & predict binary Hit/Flop probabilities
     transformed_df = state.feature_transformer.transform(sample_df)
-    X = transformed_df[state.training_features]
+    X = transformed_df[state.training_features].astype(float).replace([np.inf, -np.inf], 0.0).fillna(0.0)
     probs = state.xgb_model.predict_proba(X)[0]
 
-    pred_idx = int(np.argmax(probs))
-    pred_val = XGB_TARGET_TO_IS_HIT[pred_idx]
+    pred_val = int(np.argmax(probs))
     label = IS_HIT_LABELS[pred_val]
-    proba_val = float(probs[2])
-    confidence = float(probs[pred_idx])
+    proba_val = float(probs[1])
+    confidence = float(probs[pred_val])
     class_probs = {
-        "hit": round(float(probs[2]), 4),
-        "mixed": round(float(probs[1]), 4),
+        "hit": round(float(probs[1]), 4),
         "flop": round(float(probs[0]), 4),
     }
-    decision_band = "Direct 3-Class XGBoost Classification"
+    decision_band = "Direct Binary XGBoost Classification"
     if pred_val == 1:
         rating_tier = "Overwhelmingly Positive" if proba_val >= 0.70 else "Very Positive"
-    elif pred_val == 0:
-        rating_tier = "Mostly Negative" if float(probs[0]) >= 0.60 else "Mixed"
     else:
-        rating_tier = "Mostly Positive" if proba_val >= float(probs[0]) else "Mixed"
+        rating_tier = "Mostly Negative" if float(probs[0]) >= 0.60 else "Mixed"
 
     # 7. Find 3 Similar Historical Games
     similar = find_similar_games(
